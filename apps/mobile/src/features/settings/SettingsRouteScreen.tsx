@@ -23,7 +23,6 @@ import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-g
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
-import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -258,7 +257,9 @@ function useSettingsIndexSections(): SettingsListSection[] {
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
         page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
+        ...(Platform.OS === "android"
+          ? []
+          : [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsVoice", "mic", gt`Voice`),
       ],
@@ -303,9 +304,7 @@ function useOverflowRows(): SettingsListRow[] {
   const m = useMessages();
   const order = useNavigationTabOrder();
   const hidden = useHiddenNavigationTabs();
-  const { layout } = useAdaptiveWorkspaceLayout();
-  const tabs =
-    Platform.OS === "android" && layout.usesSplitView ? [] : overflowNavigationTabs(order, hidden);
+  const tabs = Platform.OS === "android" ? [] : overflowNavigationTabs(order, hidden);
   const selectTab = useSelectWorkspaceTab();
   return tabs.map((tab) => ({
     id: tab,

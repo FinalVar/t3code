@@ -1,6 +1,6 @@
 import { useRoute } from "@react-navigation/native";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import type { AppBarProps } from "../../../components/ui/AppBar.types";
 import { AppBar } from "../../../components/ui/AppBar";
@@ -32,7 +32,10 @@ export function SettingsScreen(
   const back = useSettingsPageBack();
   const cover = deviceType === "duo-folded";
   // Opened as a workspace tab, the Settings list has nothing to go back to.
-  const workspaceRoot = props.workspaceRoot || (workspace !== null && route.name === "Settings");
+  // On Android phones there is no bottom tab bar, so Settings is a pushed screen with Back.
+  const workspaceRoot =
+    props.workspaceRoot ||
+    (Platform.OS !== "android" && workspace !== null && route.name === "Settings");
 
   const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
 

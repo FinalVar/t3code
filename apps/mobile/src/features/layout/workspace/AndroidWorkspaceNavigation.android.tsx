@@ -86,6 +86,20 @@ export function AndroidWorkspaceNavigation(props: {
   /** The rail needs the whole workspace while it widens over the list. */
   readonly onOverlayChange?: (overlay: boolean) => void;
 }) {
+  // Bottom bar is completely removed on Android phones; only the wide-screen rail renders.
+  if (!props.rail) return null;
+  return <AndroidWorkspaceNavigationRail {...props} />;
+}
+
+function AndroidWorkspaceNavigationRail(props: {
+  readonly onNewThread: () => void;
+  readonly rail?: boolean;
+  readonly floating?: boolean;
+  readonly fillWidth?: boolean;
+  readonly paneWidth?: number;
+  readonly onSelect?: () => void;
+  readonly onOverlayChange?: (overlay: boolean) => void;
+}) {
   const workspace = useWorkspaceTabs()!;
   const gt = useGT();
   const m = useMessages();
@@ -196,25 +210,11 @@ export function AndroidWorkspaceNavigation(props: {
   );
 }
 
-export function FloatingWorkspaceTabs(props: {
+export function FloatingWorkspaceTabs(_props: {
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
   readonly onSelect?: () => void;
 }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      pointerEvents="box-none"
-      style={{
-        position: "absolute",
-        left: Math.max(insets.left, FLOATING_TABS.edge) - FLOATING_TABS.shadow,
-        right: 0,
-        bottom: insets.bottom + FLOATING_TABS.bottom - FLOATING_TABS.shadow,
-        alignItems: "flex-start",
-      }}
-    >
-      <AndroidWorkspaceNavigation {...props} floating />
-    </View>
-  );
+  return null;
 }
