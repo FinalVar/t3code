@@ -34,16 +34,16 @@ export function ThreadUsageButton(props: {
   const { contextPercent, usedTokens, maxTokens, limits } = props.usage;
   const clamped = contextPercent === null ? 0 : Math.min(100, Math.max(0, contextPercent));
   const rounded = contextPercent === null ? null : Math.round(clamped);
-  const ringSize = Math.round(30 * scale);
+  const ringSize = Math.round(20 * scale);
   const strokeWidth = 2.4;
   const radius = (ringSize - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped / 100);
   const fg = colors["--color-header-foreground"];
-  const trackColor = themeColorWithAlpha(fg, 0.18);
+  const trackColor = themeColorWithAlpha(fg, 0.22);
   const progressColor = ringStrokeColor(rounded, fg);
-  const label = rounded === null ? "–" : `${rounded}%`;
-  const accessibilityLabel = rounded === null ? gt`Usage` : gt`Context ${{ percent: label }}`;
+  const accessibilityLabel =
+    rounded === null ? gt`Usage` : gt`Context ${{ percent: `${rounded}%` }}`;
   const limitsNow = limits ? Date.parse(limits.createdAt) : 0;
 
   return (
@@ -56,49 +56,32 @@ export function ThreadUsageButton(props: {
         className="items-center justify-center active:opacity-60"
         style={{ width: buttonSize, height: buttonSize }}
       >
-        <View className="items-center justify-center" style={{ width: ringSize, height: ringSize }}>
-          <Svg width={ringSize} height={ringSize}>
+        <Svg width={ringSize} height={ringSize}>
+          <Circle
+            cx={ringSize / 2}
+            cy={ringSize / 2}
+            r={radius}
+            stroke={trackColor}
+            strokeWidth={strokeWidth}
+            fill="none"
+          />
+          {clamped > 0 ? (
             <Circle
               cx={ringSize / 2}
               cy={ringSize / 2}
               r={radius}
-              stroke={trackColor}
+              stroke={progressColor}
               strokeWidth={strokeWidth}
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={dashOffset}
+              strokeLinecap="round"
+              rotation={-90}
+              originX={ringSize / 2}
+              originY={ringSize / 2}
               fill="none"
             />
-            {clamped > 0 ? (
-              <Circle
-                cx={ringSize / 2}
-                cy={ringSize / 2}
-                r={radius}
-                stroke={progressColor}
-                strokeWidth={strokeWidth}
-                strokeDasharray={`${circumference} ${circumference}`}
-                strokeDashoffset={dashOffset}
-                strokeLinecap="round"
-                rotation={-90}
-                originX={ringSize / 2}
-                originY={ringSize / 2}
-                fill="none"
-              />
-            ) : null}
-          </Svg>
-          <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-            <Text
-              allowFontScaling={false}
-              numberOfLines={1}
-              className="font-t3-medium tabular-nums"
-              style={{
-                color: progressColor,
-                fontSize: rounded !== null && rounded >= 100 ? 7.5 * scale : 8.5 * scale,
-                lineHeight: 11 * scale,
-                letterSpacing: -0.3,
-              }}
-            >
-              {label}
-            </Text>
-          </View>
-        </View>
+          ) : null}
+        </Svg>
       </Pressable>
 
       {open ? (

@@ -17,6 +17,14 @@ import {
   registerHiddenUpdateTap,
   runAppUpdateCheck,
 } from "../updates/app-updates";
+import {
+  checkForkRelease,
+  downloadAndInstallForkRelease,
+  FORK_RELEASE_TAG,
+  formatSpeed,
+  isForkSelfUpdateAvailable,
+  type ForkDownloadProgress,
+} from "../updates/fork-updates";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -52,6 +60,7 @@ function AppSettingsSection() {
     checkState.state === "current" && confirmationExpired ? "idle" : checkState.state;
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
+  const [downloadProgress, setDownloadProgress] = useState<ForkDownloadProgress | null>(null);
 
   const version = Constants.expoConfig?.version ?? "0.0.0";
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
@@ -60,12 +69,39 @@ function AppSettingsSection() {
   // EAS assigns build numbers remotely; only the installed binary knows its own.
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
-  const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
-  const updateCheckAvailable = isAppUpdateCheckAvailable();
+  const forkSelfUpdate = isForkSelfUpdateAvailable();
+  const versionLabel = forkSelfUpdate
+    ? FORK_RELEASE_TAG.replace(/^android-/, "")
+    : variantLabel
+      ? `${versionWithBuild} · ${variantLabel}`
+      : versionWithBuild;
+  const updateCheckAvailable = forkSelfUpdate || isAppUpdateCheckAvailable();
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
 
+  async function runForkUpdate() {
+    if (updateInFlight.current) return;
+    updateInFlight.current = true;
+    setDownloadProgress(null);
+    setCheckState({ state: "checking", settledUntil: null });
+    await settlePromise(() =>
+      performForkUpdate({
+        confirmTitle: gt`Update available`,
+        confirmButton: gt`Update`,
+        failureTitle: gt`Update failed`,
+        onProgress: (progress) => setDownloadProgress(progress),
+        onState: (state, settledUntil = null) => setCheckState({ state, settledUntil }),
+        onResetProgress: () => setDownloadProgress(null),
+      }),
+    );
+    updateInFlight.current = false;
+  }
+
   async function checkForUpdate() {
+    if (forkSelfUpdate) {
+      await runForkUpdate();
+      return;
+    }
     // disabled updates next render; the ref blocks same-frame double taps.
     if (updateInFlight.current) return;
     updateInFlight.current = true;
@@ -86,6 +122,10 @@ function AppSettingsSection() {
 
   function handleVersionPress() {
     if (!updateCheckAvailable || updateInFlight.current) return;
+    if (forkSelfUpdate) {
+      void checkForUpdate();
+      return;
+    }
     const tap = registerHiddenUpdateTap(hiddenUpdateTapCount.current);
     hiddenUpdateTapCount.current = tap.nextCount;
     if (tap.shouldCheck) {
@@ -93,37 +133,55 @@ function AppSettingsSection() {
     }
   }
 
+  const downloadLabel =
+    updateState === "downloading" && downloadProgress
+      ? `${Math.round(downloadProgress.percent)}% · ${formatSpeed(downloadProgress.speedBytesPerSec)}`
+      : null;
+
   const statusLabel =
     updateState === "checking"
       ? gt`Checking…`
       : updateState === "downloading"
-        ? gt`Downloading…`
+        ? (downloadLabel ?? gt`Downloading…`)
         : updateState === "ready"
           ? gt`Update ready`
           : updateState === "restarting"
             ? gt`Restarting…`
             : updateState === "current"
               ? gt`Up to date`
-              : null;
+              : forkSelfUpdate
+                ? gt`Check for updates`
+                : null;
 
   const versionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="info.circle"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
-        <T>Version</T>
-      </Text>
-      <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
-        {statusLabel ? (
-          <Text className="text-xs text-foreground-muted/70">{statusLabel}</Text>
-        ) : null}
+    <View className="gap-2 p-4">
+      <View className="flex-row items-center gap-4">
+        <SymbolView
+          name={forkSelfUpdate ? "arrow.down.circle" : "info.circle"}
+          size={22}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+          weight="regular"
+        />
+        <Text className="flex-1 text-lg text-foreground">
+          {forkSelfUpdate ? <T>Updates</T> : <T>Version</T>}
+        </Text>
+        <View className="items-end">
+          <Text className="text-base text-foreground-muted">{versionLabel}</Text>
+          {statusLabel ? (
+            <Text className="text-xs tabular-nums text-foreground-muted/70">{statusLabel}</Text>
+          ) : null}
+        </View>
       </View>
+      {updateState === "downloading" && downloadProgress ? (
+        <View className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle">
+          <View
+            className="h-full rounded-full bg-foreground"
+            style={{ flex: Math.min(100, Math.max(0, downloadProgress.percent)) }}
+          />
+          <View style={{ flex: Math.max(0, 100 - downloadProgress.percent) }} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -151,6 +209,46 @@ function AppSettingsSection() {
       )}
     </SettingsSection>
   );
+}
+
+async function performForkUpdate(options: {
+  readonly confirmTitle: string;
+  readonly confirmButton: string;
+  readonly failureTitle: string;
+  readonly onProgress: (progress: ForkDownloadProgress) => void;
+  readonly onState: (state: AppUpdateCheckState, settledUntil?: number | null) => void;
+  readonly onResetProgress: () => void;
+}): Promise<void> {
+  try {
+    const release = await checkForkRelease();
+    if (!release.isNewer) {
+      options.onState("current", Date.now() + 3000);
+      return;
+    }
+    options.onState("ready");
+    const sizeMb =
+      release.sizeBytes > 0 ? ` (${(release.sizeBytes / (1024 * 1024)).toFixed(1)} MB)` : "";
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Dialog.confirm({
+        title: options.confirmTitle,
+        message: `${release.tag}${sizeMb}`,
+        confirmText: options.confirmButton,
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed) {
+      options.onState("idle");
+      return;
+    }
+    await downloadAndInstallForkRelease(release, options.onProgress, (phase) =>
+      options.onState(phase === "downloading" ? "downloading" : "restarting"),
+    );
+  } catch (error) {
+    options.onState("idle");
+    options.onResetProgress();
+    Dialog.alert(options.failureTitle, error instanceof Error ? error.message : String(error));
+  }
 }
 
 function capitalize(value: string): string {

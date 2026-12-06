@@ -3,7 +3,8 @@
   "android": {
     "modules": [
       "expo.modules.t3liquidglass.T3GlassTargetModule",
-      "expo.modules.t3liquidglass.T3GlassModule"
+      "expo.modules.t3liquidglass.T3GlassModule",
+      "expo.modules.t3liquidglass.T3SelfUpdateModule"
     ]
   }
 }
