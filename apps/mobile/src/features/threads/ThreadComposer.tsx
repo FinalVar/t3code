@@ -85,6 +85,8 @@ import {
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
+import type { ThreadUsage } from "./thread-usage";
+import { ThreadUsageLine } from "./ThreadUsageLine";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
@@ -151,6 +153,8 @@ export interface ThreadComposerProps {
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
   /** Set while the next send compacts the thread first. */
+  /** Context in use and quota left, shown as one line above the composer. */
+  readonly usage?: ThreadUsage | null;
   readonly compactBeforeSend?: {
     readonly tokens: number;
     readonly keepFullHistory: boolean;
@@ -714,8 +718,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   ) : null;
 
   const modelControl = (
-    // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+    <View className="min-w-0 shrink">
       <ComposerModelControl
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
@@ -724,7 +727,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
         surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
+        collapsed={!compactEditor.isExpanded}
         onPress={openSettings}
       />
     </View>
@@ -823,6 +826,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             onPress={openSettings}
           />
         ) : null}
+        {props.usage ? <ThreadUsageLine usage={props.usage} /> : null}
 
         <ComposerSurface
           animateLayout={false}

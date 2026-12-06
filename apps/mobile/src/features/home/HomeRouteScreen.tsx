@@ -42,7 +42,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
-import { openSettings } from "../settings/settings-navigation";
+import { openSettings, openSettingsList } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
@@ -178,11 +178,16 @@ export function HomeRouteScreen() {
   }
 
   return (
-    <AndroidHomeFabLayout onStartNewTask={startNewTask}>
+    <AndroidHomeFabLayout onStartNewTask={startNewTask} disabled={Platform.OS === "android"}>
       <>
         <WorkspaceListHeader
           accessibilityLabel={gt`T3 Code, Threads`}
-          onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+          onOpenEnvironments={() =>
+            Platform.OS === "android"
+              ? openSettingsList(navigation)
+              : openSettings(navigation, "SettingsEnvironments")
+          }
+          onNewThread={catalogState.hasConnections ? startNewTask : undefined}
           search={{
             value: searchQuery,
             onChangeText: setSearchQuery,

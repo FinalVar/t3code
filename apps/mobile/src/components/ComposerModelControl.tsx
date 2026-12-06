@@ -8,7 +8,7 @@ import type { ModelOption } from "../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
 import { AppText as Text } from "./ui/AppText";
 import { ComposerInlineControl } from "./ComposerToolbar";
-import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
+import { providerInstanceNameLabel } from "./ProviderIcon";
 
 export function ComposerModelControl(props: {
   readonly modelOption: ModelOption | null;
@@ -19,7 +19,8 @@ export function ComposerModelControl(props: {
   readonly surfaceColor: string;
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
-  readonly iconOnly?: boolean;
+  /** A collapsed composer shows only the short model name. */
+  readonly collapsed?: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -52,6 +53,8 @@ export function ComposerModelControl(props: {
       })
     : null;
   const shortLabel = props.modelOption?.shortName ?? label;
+  // Text only: the composer shows no provider logo.
+  const collapsed = props.collapsed === true;
   return (
     <ComposerInlineControl
       accessibilityLabel={[
@@ -65,31 +68,12 @@ export function ComposerModelControl(props: {
       size={props.size}
       disabled={props.disabled}
       emphasized
-      renderIcon={(size) =>
-        badge?.showBadge ? (
-          <ProviderInstanceIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            displayName={badge.displayName}
-            accentColor={badge.accentColor}
-            showBadge
-            surfaceColor={props.surfaceColor}
-            size={size}
-          />
-        ) : (
-          <ProviderIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            size={size}
-          />
-        )
-      }
-      label={providerNameLabel ?? shortLabel}
-      labelEllipsizeMode={providerNameLabel ? "middle" : undefined}
-      iconOnly={props.iconOnly}
-      suffixWidth={providerNameLabel ? 96 : undefined}
+      label={collapsed ? shortLabel : (providerNameLabel ?? shortLabel)}
+      labelEllipsizeMode={providerNameLabel && !collapsed ? "middle" : undefined}
+      iconOnly={false}
+      suffixWidth={providerNameLabel && !collapsed ? 96 : undefined}
       suffix={
-        providerNameLabel ? (
+        collapsed ? undefined : providerNameLabel ? (
           <Text
             className={
               props.size === "large"

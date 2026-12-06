@@ -1,0 +1,9 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": [
+      "expo.modules.t3liquidglass.T3GlassTargetModule",
+      "expo.modules.t3liquidglass.T3GlassModule"
+    ]
+  }
+}

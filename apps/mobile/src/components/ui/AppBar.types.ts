@@ -99,8 +99,8 @@ export interface AppBarProps {
    */
   readonly onBackToList?: () => void;
   /**
-   * iOS: a labelled compose button beside the sidebar button in split view. The Duo's column bar
-   * and Android's sidebar compose on their own, so they ignore it.
+   * iOS: a labelled compose button beside the sidebar button in split view. Android: a new thread
+   * button at the end of the workspace bar; other Android bars ignore it.
    */
   readonly onCompose?: () => void;
   /**

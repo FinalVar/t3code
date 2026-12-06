@@ -4,8 +4,10 @@ import type { AppBarMenuItem } from "../../../components/ui/AppBar.types";
 export interface WorkspaceListHeaderProps {
   /** Spoken for the brand title, such as "T3 Code, Threads". */
   readonly accessibilityLabel: string;
-  /** The connection status beside the brand opens environment settings. */
+  /** Tapping the brand title: Settings on Android, environment settings on iOS. */
   readonly onOpenEnvironments: () => void;
+  /** Android: the bar's new thread button; absent while nothing is connected. */
+  readonly onNewThread?: () => void;
   readonly search: {
     readonly value: string;
     readonly onChangeText: (value: string) => void;
@@ -16,7 +18,7 @@ export interface WorkspaceListHeaderProps {
     readonly customized: boolean;
     readonly items: ReadonlyArray<AppBarMenuItem>;
   };
-  /** iOS: a settings button. Android reaches Settings from the workspace navigation. */
+  /** iOS: a settings button. Android reaches Settings from the brand title. */
   readonly onOpenSettings?: () => void;
   /**
    * Set when the list is the workspace's sidebar column, which draws its own bar on iOS. Without

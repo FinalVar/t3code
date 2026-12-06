@@ -1463,6 +1463,7 @@ function ThreadRouteContent(
         }
         isCompacting={composer.isCompacting}
         compactBeforeSend={composer.compactBeforeSend}
+        usage={composer.usage}
         runlessWorkActive={composer.runlessWorkActive}
         extensionStatuses={composer.extensionStatuses}
         providerSubagentStatus={composer.providerSubagentStatus}

@@ -13450,5 +13450,9 @@
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",
   "3b4b7b3a42fdd919": ["Lossa ", ["title"]],
-  "d026e4c5624bd14c": ["Fäst ", ["title"]]
+  "d026e4c5624bd14c": ["Fäst ", ["title"]],
+  "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
+  "fdebcf760f435d9e": ["Session ", ["left"], " kvar"],
+  "81e820aa605fcf19": ["Vecka ", ["left"], " kvar"],
+  "e24892cecf7ab092": ["Månad ", ["left"], " kvar"]
 }

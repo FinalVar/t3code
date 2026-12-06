@@ -109,6 +109,11 @@ export function settingsLinkAction(
   };
 }
 
+/** Opens the Settings list above Home; Back returns to Home. */
+export function openSettingsList(navigation: RootStackNavigation) {
+  resetRootStack(navigation, (state) => settingsNavigationState(state, undefined));
+}
+
 /** Opens one Settings page in the Settings tab, from anywhere outside it. */
 export function openSettings<Name extends SettingsPageName>(
   navigation: RootStackNavigation,

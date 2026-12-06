@@ -13580,5 +13580,9 @@
   "3f48a92617b7e6ce": "Fixados",
   "f505b62311ba6476": "Outros ambientes",
   "3b4b7b3a42fdd919": ["Desafixar ", ["title"]],
-  "d026e4c5624bd14c": ["Fixar ", ["title"]]
+  "d026e4c5624bd14c": ["Fixar ", ["title"]],
+  "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
+  "fdebcf760f435d9e": ["Sessão ", ["left"], " restante"],
+  "81e820aa605fcf19": ["Semana ", ["left"], " restante"],
+  "e24892cecf7ab092": ["Mês ", ["left"], " restante"]
 }

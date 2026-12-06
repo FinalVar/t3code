@@ -404,7 +404,8 @@ export function useAppearancePreferences(): AppearancePreferencesContextValue {
   return context;
 }
 
+// This fork drops the phone tab bar, so the floating style no longer exists.
 export function useAndroidFloatingTabs() {
-  const { androidNavigationStyle } = useAppearancePreferences();
-  return Platform.OS === "android" && androidNavigationStyle === "one-ui";
+  use(AppearancePreferencesContext);
+  return false;
 }

@@ -5,7 +5,12 @@ import * as Dialog from "../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
-import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-window";
+import {
+  compactBeforeSendTokens,
+  deriveLatestContextWindowSnapshot,
+  latestProviderTurnTokenUsage,
+} from "@t3tools/client-runtime/state/context-window";
+import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import {
   runStopRequested,
@@ -88,6 +93,7 @@ import { threadAllowsProviderSwitch } from "./thread-provider-switching";
 import { appAtomRegistry } from "./atom-registry";
 import { pendingThreadCreationMessage } from "./pending-thread-creation";
 import type { SideChatMessage } from "../features/threads/useStartSideChat";
+import { summarizeThreadUsage } from "../features/threads/thread-usage";
 import {
   composerAttachmentUploadBlockReason,
   composerAttachmentUploadsAtom,
@@ -494,6 +500,31 @@ export function useThreadComposerState(input: {
     selectedDraft.freshContext === true
       ? null
       : resumeCompactionTokens(modelSelection, "", new Date(nowMinuteMs).toISOString());
+  const usage = (() => {
+    if (selectedThreadProjection === null || serverConfig == null) return null;
+    const { projection } = selectedThreadProjection;
+    const activeProviderThreadId = projection.thread.activeProviderThreadId;
+    const providerThread = projection.providerThreads.find(
+      (thread) => thread.id === activeProviderThreadId,
+    );
+    const liveUsage = latestProviderTurnTokenUsage(
+      projection.providerTurns.filter((turn) => turn.providerThreadId === activeProviderThreadId),
+      projection,
+      providerThread,
+    );
+    return summarizeThreadUsage(
+      deriveLatestContextWindowSnapshot(selectedThreadVisibleTurnItems, liveUsage, providerThread),
+      modelSelection === null
+        ? null
+        : collectProviderUsageLimits(
+            modelSelection.instanceId,
+            serverConfig.providers,
+            serverConfig.usageLimitSources ?? [],
+            nowMinuteMs,
+            modelSelection.model,
+          ),
+    );
+  })();
   const fullHistoryThreadKeys = useAtomValue(fullHistoryThreadKeysAtom);
   const keepFullHistory =
     selectedThreadKey !== null && fullHistoryThreadKeys[selectedThreadKey] === true;
@@ -1073,6 +1104,7 @@ export function useThreadComposerState(input: {
     ),
     providerSubagentStatus,
     isCompacting,
+    usage,
     compactBeforeSend:
       compactTokens === null || selectedThreadKey === null
         ? null
