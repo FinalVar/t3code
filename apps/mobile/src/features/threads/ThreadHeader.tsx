@@ -23,6 +23,8 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import type { ThreadUsage } from "./thread-usage";
+import { ThreadUsageButton } from "./ThreadUsageButton";
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -34,6 +36,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly usage?: ThreadUsage | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -98,6 +101,11 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
+      trailing={
+        props.usage ? (
+          <ThreadUsageButton environmentId={environmentId} usage={props.usage} />
+        ) : undefined
+      }
       hideBottomBorder
     />
   );

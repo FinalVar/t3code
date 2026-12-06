@@ -13379,7 +13379,5 @@
   "3b4b7b3a42fdd919": ["Unpin ", ["title"]],
   "d026e4c5624bd14c": ["Pin ", ["title"]],
   "0de2d4bb5d4f4472": ["Context ", ["percent"]],
-  "fdebcf760f435d9e": ["Session ", ["left"], " left"],
-  "81e820aa605fcf19": ["Week ", ["left"], " left"],
-  "e24892cecf7ab092": ["Month ", ["left"], " left"]
+  "e398ffac9e373fe3": "Context"
 }

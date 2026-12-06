@@ -85,8 +85,6 @@ import {
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
-import type { ThreadUsage } from "./thread-usage";
-import { ThreadUsageLine } from "./ThreadUsageLine";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
@@ -153,8 +151,6 @@ export interface ThreadComposerProps {
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
   /** Set while the next send compacts the thread first. */
-  /** Context in use and quota left, shown as one line above the composer. */
-  readonly usage?: ThreadUsage | null;
   readonly compactBeforeSend?: {
     readonly tokens: number;
     readonly keepFullHistory: boolean;
@@ -826,7 +822,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             onPress={openSettings}
           />
         ) : null}
-        {props.usage ? <ThreadUsageLine usage={props.usage} /> : null}
 
         <ComposerSurface
           animateLayout={false}

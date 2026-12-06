@@ -108,6 +108,24 @@ export function WorkspaceConnectionTitle(props: {
   const { scale } = useAndroidControlSizing();
 
   if (status === null) {
+    if (Platform.OS === "android" && props.onPress !== undefined) {
+      return (
+        <Pressable
+          accessibilityLabel={gt`Settings`}
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={props.onPress}
+          className="active:opacity-60"
+          style={
+            props.grow
+              ? { alignItems: "center", flex: 1, flexDirection: "row", minWidth: 0 }
+              : { alignItems: "center", flexDirection: "row" }
+          }
+        >
+          {props.brand}
+        </Pressable>
+      );
+    }
     return props.grow ? (
       <View style={{ alignItems: "center", flex: 1, flexDirection: "row", minWidth: 0 }}>
         {props.brand}

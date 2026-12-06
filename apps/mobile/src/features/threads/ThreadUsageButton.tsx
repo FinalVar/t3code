@@ -1,0 +1,200 @@
+import { providerClients } from "@t3tools/client-runtime/provider-clients";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { formatTokens } from "@t3tools/shared/usageFormat";
+import { T, useGT } from "gt-react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+
+import { AppText as Text } from "../../components/ui/AppText";
+import { Sheet } from "../../components/ui/Sheet";
+import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
+import { useControlTheme } from "../../components/ui/useControlTheme";
+import { themeColorWithAlpha } from "../../lib/mobileTheme";
+import { AccountLimits, ResetCredits } from "../usage/UsageLimitsSection";
+import type { ThreadUsage } from "./thread-usage";
+
+function ringStrokeColor(percent: number | null, fallback: string): string {
+  if (percent === null) return fallback;
+  if (percent >= 90) return "#ef4444";
+  if (percent >= 75) return "#f59e0b";
+  return fallback;
+}
+
+/** Top-bar circular context ring button; tapping opens context & provider quota details. */
+export function ThreadUsageButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly usage: ThreadUsage;
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const { colors } = useControlTheme();
+  const { buttonSize, scale } = useAndroidControlSizing();
+
+  const { contextPercent, usedTokens, maxTokens, limits } = props.usage;
+  const clamped = contextPercent === null ? 0 : Math.min(100, Math.max(0, contextPercent));
+  const rounded = contextPercent === null ? null : Math.round(clamped);
+  const ringSize = Math.round(30 * scale);
+  const strokeWidth = 2.4;
+  const radius = (ringSize - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - clamped / 100);
+  const fg = colors["--color-header-foreground"];
+  const trackColor = themeColorWithAlpha(fg, 0.18);
+  const progressColor = ringStrokeColor(rounded, fg);
+  const label = rounded === null ? "–" : `${rounded}%`;
+  const accessibilityLabel = rounded === null ? gt`Usage` : gt`Context ${{ percent: label }}`;
+  const limitsNow = limits ? Date.parse(limits.createdAt) : 0;
+
+  return (
+    <>
+      <Pressable
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="button"
+        android_ripple={{ borderless: true, radius: buttonSize / 2 }}
+        onPress={() => setOpen(true)}
+        className="items-center justify-center active:opacity-60"
+        style={{ width: buttonSize, height: buttonSize }}
+      >
+        <View className="items-center justify-center" style={{ width: ringSize, height: ringSize }}>
+          <Svg width={ringSize} height={ringSize}>
+            <Circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={radius}
+              stroke={trackColor}
+              strokeWidth={strokeWidth}
+              fill="none"
+            />
+            {clamped > 0 ? (
+              <Circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={radius}
+                stroke={progressColor}
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${circumference} ${circumference}`}
+                strokeDashoffset={dashOffset}
+                strokeLinecap="round"
+                rotation={-90}
+                originX={ringSize / 2}
+                originY={ringSize / 2}
+                fill="none"
+              />
+            ) : null}
+          </Svg>
+          <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              className="font-t3-medium tabular-nums"
+              style={{
+                color: progressColor,
+                fontSize: rounded !== null && rounded >= 100 ? 7.5 * scale : 8.5 * scale,
+                lineHeight: 11 * scale,
+                letterSpacing: -0.3,
+              }}
+            >
+              {label}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      {open ? (
+        <Sheet title={gt`Usage`} onClose={() => setOpen(false)}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-3 px-4 pb-6 pt-2"
+          >
+            {rounded !== null ? (
+              <View className="gap-2.5 rounded-2xl border-continuous bg-card p-4">
+                <View className="flex-row items-baseline justify-between gap-3">
+                  <Text className="text-base font-t3-medium text-foreground">
+                    <T>Context</T>
+                  </Text>
+                  <Text className="text-base font-t3-medium tabular-nums text-foreground">
+                    {rounded}%
+                  </Text>
+                </View>
+                <View className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle">
+                  <View
+                    className={
+                      rounded >= 90
+                        ? "h-full rounded-full bg-red-500"
+                        : rounded >= 75
+                          ? "h-full rounded-full bg-amber-500"
+                          : "h-full rounded-full bg-foreground"
+                    }
+                    style={{ flex: clamped }}
+                  />
+                  <View style={{ flex: Math.max(0, 100 - clamped) }} />
+                </View>
+                {usedTokens !== null && maxTokens !== null ? (
+                  <Text className="text-xs tabular-nums text-foreground-muted">
+                    {formatTokens(usedTokens)} / {formatTokens(maxTokens)}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {limits && (limits.accounts.length > 0 || limits.notices.length > 0) ? (
+              <View className="overflow-hidden rounded-2xl border-continuous bg-card">
+                {limits.accounts.map((account, index) => {
+                  const resetCreditInput =
+                    account.resetCreditInput ??
+                    (account.instanceId ? { instanceId: account.instanceId } : undefined);
+                  const driverLabel = providerClients.get(account.driver)?.label ?? account.driver;
+                  return (
+                    <AccountLimits
+                      key={account.id}
+                      dense
+                      first={index === 0}
+                      driver={account.driver}
+                      accentColor={account.accentColor}
+                      label={driverLabel}
+                      instanceLabel={
+                        account.instanceId
+                          ? account.displayName?.trim() ||
+                            (String(account.instanceId) !== String(account.driver)
+                              ? account.instanceId
+                              : driverLabel)
+                          : account.label
+                      }
+                      detail={account.plan}
+                      limits={account.limits}
+                      now={limitsNow}
+                      footer={
+                        resetCreditInput && account.limits.resetCredits ? (
+                          <ResetCredits
+                            dense
+                            environmentId={props.environmentId}
+                            input={resetCreditInput}
+                            credits={account.limits.resetCredits}
+                            now={limitsNow}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+                {limits.notices.map((notice) => (
+                  <Text
+                    key={notice}
+                    className={
+                      limits.accounts.length === 0
+                        ? "px-4 py-3 text-xs text-foreground-muted"
+                        : "border-t border-border-subtle px-4 py-3 text-xs text-foreground-muted"
+                    }
+                  >
+                    {notice}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+          </ScrollView>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}

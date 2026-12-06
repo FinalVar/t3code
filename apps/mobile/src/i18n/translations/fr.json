@@ -13639,7 +13639,5 @@
   "3b4b7b3a42fdd919": ["Désépingler ", ["title"]],
   "d026e4c5624bd14c": ["Épingler ", ["title"]],
   "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
-  "fdebcf760f435d9e": ["Session ", ["left"], " restant"],
-  "81e820aa605fcf19": ["Semaine ", ["left"], " restant"],
-  "e24892cecf7ab092": ["Mois ", ["left"], " restant"]
+  "e398ffac9e373fe3": "Contexte"
 }
