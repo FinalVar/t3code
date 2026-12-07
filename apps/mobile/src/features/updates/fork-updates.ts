@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 
 export const FORK_GITHUB_REPO = "FinalVar/t3code";
 /** Updated with each published Android fork release tag so the app detects newer releases. */
-export const FORK_RELEASE_TAG = "android-v2.5.0-20261207-6";
+export const FORK_RELEASE_TAG = "android-v2.5.0-20261207-7";
 
 export interface ForkDownloadProgress {
   readonly downloadedBytes: number;
@@ -25,7 +25,10 @@ export interface ForkReleaseInfo {
 interface NativeSelfUpdateModule {
   hasRoot(): Promise<boolean>;
   downloadApk(urls: string[], expectedSha256: string | null): Promise<string>;
+  /** Silent `pm install` through su, then relaunch. Rejects when root is missing or pm fails. */
   installAndRestart(apkPath: string): Promise<boolean>;
+  /** The system installer's confirm screen. Rejects with ERR_INSTALL_CANCELLED when backed out of. */
+  installWithSystem(apkPath: string): Promise<boolean>;
   addListener(
     eventName: "onDownloadProgress",
     listener: (event: ForkDownloadProgress) => void,
@@ -96,13 +99,13 @@ export async function downloadAndInstallForkRelease(
   if (!nativeUpdater) {
     throw new Error("T3SelfUpdate native module unavailable");
   }
+  // Ask for root before the download so its prompt comes up front. Without it the system installer
+  // takes over instead of failing.
   const hasRoot = await nativeUpdater.hasRoot();
-  if (!hasRoot) {
-    throw new Error("Root permission is required for silent install and auto-restart.");
-  }
 
   onPhaseChange?.("downloading");
   const sub = nativeUpdater.addListener("onDownloadProgress", onProgress);
+  let apkPath: string;
   try {
     // Direct first (fast over proxy/MeuBox with 6 parallel Range streams), then mirror fallbacks.
     const urls = [
@@ -110,12 +113,31 @@ export async function downloadAndInstallForkRelease(
       `https://gh-proxy.com/${release.downloadUrl}`,
       `https://ghfast.top/${release.downloadUrl}`,
     ];
-    const apkPath = await nativeUpdater.downloadApk(urls, release.sha256);
-    onPhaseChange?.("installing");
-    await nativeUpdater.installAndRestart(apkPath);
+    apkPath = await nativeUpdater.downloadApk(urls, release.sha256);
   } finally {
     sub.remove();
   }
+
+  onPhaseChange?.("installing");
+  if (hasRoot) {
+    try {
+      // On success the install replaces and relaunches this process.
+      await nativeUpdater.installAndRestart(apkPath);
+      return;
+    } catch {
+      // Root went away or pm refused the APK: let the system installer try.
+    }
+  }
+  await nativeUpdater.installWithSystem(apkPath);
+}
+
+/** The user backed out of the system installer; nothing went wrong. */
+export function isForkInstallCancelled(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { readonly code?: unknown }).code === "ERR_INSTALL_CANCELLED"
+  );
 }
 
 export function formatSpeed(bytesPerSec: number): string {

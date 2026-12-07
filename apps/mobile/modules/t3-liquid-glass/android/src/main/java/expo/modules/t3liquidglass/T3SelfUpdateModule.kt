@@ -1,5 +1,17 @@
 package expo.modules.t3liquidglass
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -18,12 +30,54 @@ private const val CONNECT_TIMEOUT_MS = 12_000
 private const val READ_TIMEOUT_MS = 20_000
 private const val PARALLEL_THREADS = 6
 private const val MIN_PARALLEL_BYTES = 2L * 1024L * 1024L
+// How long a detached root `pm install` may take before the system installer takes over.
+private const val ROOT_INSTALL_TIMEOUT_MS = 180_000L
+private const val ROOT_RESULT_FILE = "t3code-self-update.result"
 
 class T3SelfUpdateModule : Module() {
+  /** Runs when the user comes back from granting (or not) "install unknown apps". */
+  @Volatile private var afterPermission: (() -> Unit)? = null
+
+  /** The system install whose confirm screen is up, settled by its status broadcast. */
+  @Volatile private var confirming: SystemInstall? = null
+
+  private class SystemInstall(
+    val context: Context,
+    val sessionId: Int,
+    val promise: Promise,
+    val receiver: BroadcastReceiver,
+  ) {
+    val settled = AtomicBoolean(false)
+
+    fun settle(block: (Promise) -> Unit) {
+      if (!settled.compareAndSet(false, true)) return
+      runCatching { context.unregisterReceiver(receiver) }
+      block(promise)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("T3SelfUpdate")
 
     Events("onDownloadProgress")
+
+    OnActivityEntersForeground {
+      afterPermission?.let { resume ->
+        afterPermission = null
+        resume()
+      }
+      // Back in the app with the confirm screen gone. It reports cancel and failure itself, but
+      // when it is dismissed some other way the session would stay open and the update spin.
+      confirming?.let { install ->
+        Handler(Looper.getMainLooper()).postDelayed({
+          if (confirming === install && !install.settled.get()) {
+            confirming = null
+            runCatching { install.context.packageManager.packageInstaller.abandonSession(install.sessionId) }
+            install.settle { it.reject("ERR_INSTALL_CANCELLED", "Install cancelled", null) }
+          }
+        }, 2_000L)
+      }
+    }
 
     AsyncFunction("hasRoot") {
       checkSuAvailable()
@@ -67,50 +121,222 @@ class T3SelfUpdateModule : Module() {
       throw lastError ?: IllegalStateException("Download failed")
     }
 
-    AsyncFunction("installAndRestart") { apkPath: String ->
+    // Root: silent `pm install`, then relaunch. Settles once the install finishes (success also kills
+    // this process); rejects when root is missing or pm fails so the caller can fall back.
+    AsyncFunction("installAndRestart") { apkPath: String, promise: Promise ->
       val context = appContext.reactContext
         ?: throw IllegalStateException("React context unavailable")
-      val apkFile = File(apkPath)
-      if (!apkFile.isFile || apkFile.length() <= 0L) {
-        throw IllegalArgumentException("APK file not found: $apkPath")
+      val apkFile = requireApk(apkPath)
+      runInBackground("T3SelfUpdate-root", promise, "ERR_ROOT_INSTALL") {
+        installWithRoot(context, apkFile)
+        promise.resolve(true)
       }
-      if (!checkSuAvailable()) {
-        throw IllegalStateException("Root access denied (su unavailable)")
-      }
+    }
 
-      val pkg = context.packageName
-      val tmpApk = "/data/local/tmp/t3code-self-update.apk"
-      val quotedSrc = shellQuote(apkFile.absolutePath)
-      val quotedPkg = shellQuote(pkg)
-
-      // Copy into /data/local/tmp first so pm (system uid) can read it reliably.
-      val copyCmd = "cp $quotedSrc $tmpApk && chmod 644 $tmpApk"
-      val copyResult = runSu(copyCmd, 20_000)
-      if (copyResult.exitCode != 0) {
-        throw IllegalStateException("Failed to stage APK with root: ${copyResult.output.ifBlank { "exit ${copyResult.exitCode}" }}")
+    // No root: hand the APK to the system installer, which asks the user to confirm (and, the first
+    // time, to allow installs from this app). Rejects with ERR_INSTALL_CANCELLED when they back out.
+    AsyncFunction("installWithSystem") { apkPath: String, promise: Promise ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("React context unavailable")
+      val apkFile = requireApk(apkPath)
+      runInBackground("T3SelfUpdate-system", promise, "ERR_INSTALL") {
+        installWithSystem(context, apkFile, promise)
       }
-
-      // Run pm install + relaunch in a detached root session so killing this app process mid-install does not abort it.
-      val script = buildString {
-        append("setsid sh -c '")
-        append("sleep 0.3; ")
-        append("pm install -r -d $tmpApk >/data/local/tmp/t3code-self-update.log 2>&1; ")
-        append("rc=\$?; ")
-        append("rm -f $tmpApk; ")
-        append("if [ \"\$rc\" -eq 0 ]; then ")
-        append("sleep 0.5; ")
-        append("am start -n $pkg/.MainActivity >/dev/null 2>&1 || ")
-        append("monkey -p $quotedPkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; ")
-        append("fi")
-        append("' </dev/null >/dev/null 2>&1 &")
-      }
-      val launchResult = runSu(script, 10_000)
-      if (launchResult.exitCode != 0) {
-        throw IllegalStateException("Failed to launch root installer: ${launchResult.output.ifBlank { "exit ${launchResult.exitCode}" }}")
-      }
-      true
     }
   }
+
+  private fun requireApk(apkPath: String): File {
+    val apkFile = File(apkPath)
+    if (!apkFile.isFile || apkFile.length() <= 0L) {
+      throw IllegalArgumentException("APK file not found: $apkPath")
+    }
+    return apkFile
+  }
+
+  // Installs wait minutes at most; keep them off the shared module queue.
+  private fun runInBackground(name: String, promise: Promise, errorCode: String, block: () -> Unit) {
+    Thread {
+      try {
+        block()
+      } catch (err: Exception) {
+        promise.reject(errorCode, err.message ?: "Install failed", err)
+      }
+    }.apply { this.name = name }.start()
+  }
+
+  private fun installWithRoot(context: Context, apkFile: File) {
+    if (!checkSuAvailable()) {
+      throw IllegalStateException("Root access denied (su unavailable)")
+    }
+
+    val pkg = context.packageName
+    val tmpApk = "/data/local/tmp/t3code-self-update.apk"
+    val resultFile = File(context.cacheDir, ROOT_RESULT_FILE)
+    resultFile.delete()
+    val quotedSrc = shellQuote(apkFile.absolutePath)
+    val quotedPkg = shellQuote(pkg)
+
+    // Copy into /data/local/tmp first so pm (system uid) can read it reliably.
+    val copyCmd = "cp $quotedSrc $tmpApk && chmod 644 $tmpApk"
+    val copyResult = runSu(copyCmd, 20_000)
+    if (copyResult.exitCode != 0) {
+      throw IllegalStateException("Failed to stage APK with root: ${copyResult.output.ifBlank { "exit ${copyResult.exitCode}" }}")
+    }
+
+    // Run pm install + relaunch in a detached root session so killing this app process mid-install
+    // does not abort it. The exit code and pm's last words land in the app's cache for us to read.
+    val result = resultFile.absolutePath
+    val script = buildString {
+      append("setsid sh -c '")
+      append("sleep 0.3; ")
+      append("pm install -r -d $tmpApk >/data/local/tmp/t3code-self-update.log 2>&1; ")
+      append("rc=\$?; ")
+      append("rm -f $tmpApk; ")
+      append("{ echo \$rc; tail -n 3 /data/local/tmp/t3code-self-update.log; } >$result; ")
+      append("chmod 644 $result; ")
+      append("if [ \"\$rc\" -eq 0 ]; then ")
+      append("sleep 0.5; ")
+      append("am start -n $pkg/.MainActivity >/dev/null 2>&1 || ")
+      append("monkey -p $quotedPkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; ")
+      append("fi")
+      append("' </dev/null >/dev/null 2>&1 &")
+    }
+    val launchResult = runSu(script, 10_000)
+    if (launchResult.exitCode != 0) {
+      throw IllegalStateException("Failed to launch root installer: ${launchResult.output.ifBlank { "exit ${launchResult.exitCode}" }}")
+    }
+
+    // A successful install kills this process; a failed one leaves a non-zero exit code behind.
+    val deadline = System.currentTimeMillis() + ROOT_INSTALL_TIMEOUT_MS
+    while (System.currentTimeMillis() < deadline) {
+      Thread.sleep(500L)
+      val lines = readRootResult(resultFile) ?: continue
+      val rc = lines.firstOrNull()?.trim()?.toIntOrNull() ?: continue
+      if (rc == 0) return
+      val detail = lines.drop(1).joinToString(" ").trim()
+      throw IllegalStateException("pm install failed ($rc)${if (detail.isEmpty()) "" else ": $detail"}")
+    }
+    throw IllegalStateException("Root install timed out")
+  }
+
+  private fun readRootResult(file: File): List<String>? {
+    if (!file.exists()) return null
+    return try {
+      file.readLines().filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+      runCatching { runSu("cat ${shellQuote(file.absolutePath)}", 6_000) }
+        .getOrNull()
+        ?.takeIf { it.exitCode == 0 }
+        ?.output
+        ?.lines()
+        ?.filter { it.isNotBlank() }
+        ?.takeIf { it.isNotEmpty() }
+    }
+  }
+
+  private fun installWithSystem(context: Context, apkFile: File, promise: Promise) {
+    // Without "install unknown apps" the system installer sends the user to Settings itself and
+    // then loses the session, so ask for it first and commit once they are back.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("No activity to ask for install permission")
+      afterPermission = {
+        if (context.packageManager.canRequestPackageInstalls()) {
+          runInBackground("T3SelfUpdate-system", promise, "ERR_INSTALL") {
+            commitSystemInstall(context, apkFile, promise)
+          }
+        } else {
+          promise.reject("ERR_INSTALL_CANCELLED", "Install permission not granted", null)
+        }
+      }
+      activity.runOnUiThread {
+        activity.startActivity(
+          Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
+        )
+      }
+      return
+    }
+    commitSystemInstall(context, apkFile, promise)
+  }
+
+  private fun commitSystemInstall(context: Context, apkFile: File, promise: Promise) {
+    val installer = context.packageManager.packageInstaller
+    val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+      setAppPackageName(context.packageName)
+      setSize(apkFile.length())
+    }
+    val sessionId = installer.createSession(params)
+    val action = "${context.packageName}.T3_SELF_UPDATE_STATUS"
+    lateinit var install: SystemInstall
+
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(receiverContext: Context, intent: Intent) {
+        if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+          val confirm = confirmIntent(intent)
+          if (confirm != null) {
+            confirming = install
+            val activity = appContext.currentActivity
+            if (activity != null) {
+              activity.startActivity(confirm)
+            } else {
+              receiverContext.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+          }
+        }
+        if (confirming === install) confirming = null
+        install.settle { promise ->
+          when (status) {
+            PackageInstaller.STATUS_SUCCESS -> promise.resolve(true)
+            PackageInstaller.STATUS_FAILURE_ABORTED ->
+              promise.reject("ERR_INSTALL_CANCELLED", "Install cancelled", null)
+            else -> promise.reject(
+              "ERR_INSTALL",
+              intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install failed ($status)",
+              null,
+            )
+          }
+        }
+      }
+    }
+    install = SystemInstall(context, sessionId, promise, receiver)
+    val filter = IntentFilter(action)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+    } else {
+      @Suppress("UnspecifiedRegisterReceiverFlag")
+      context.registerReceiver(receiver, filter)
+    }
+
+    try {
+      installer.openSession(sessionId).use { session ->
+        session.openWrite("base.apk", 0, apkFile.length()).use { out ->
+          apkFile.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
+          session.fsync(out)
+        }
+        val statusIntent = Intent(action).setPackage(context.packageName)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+          (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+        val pending = PendingIntent.getBroadcast(context, sessionId, statusIntent, flags)
+        session.commit(pending.intentSender)
+      }
+    } catch (err: Exception) {
+      install.settled.set(true)
+      runCatching { context.unregisterReceiver(receiver) }
+      runCatching { installer.abandonSession(sessionId) }
+      throw err
+    }
+  }
+
+  private fun confirmIntent(intent: Intent): Intent? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(Intent.EXTRA_INTENT)
+    }
 
   private data class ProbeResult(
     val finalUrl: String,

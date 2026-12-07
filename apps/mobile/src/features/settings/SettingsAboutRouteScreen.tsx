@@ -22,6 +22,7 @@ import {
   downloadAndInstallForkRelease,
   FORK_RELEASE_TAG,
   formatSpeed,
+  isForkInstallCancelled,
   isForkSelfUpdateAvailable,
   type ForkDownloadProgress,
 } from "../updates/fork-updates";
@@ -247,6 +248,7 @@ async function performForkUpdate(options: {
   } catch (error) {
     options.onState("idle");
     options.onResetProgress();
+    if (isForkInstallCancelled(error)) return;
     Dialog.alert(options.failureTitle, error instanceof Error ? error.message : String(error));
   }
 }
