@@ -24,7 +24,7 @@ import {
 import { useDebouncedValue, usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { BranchPickerScreen } from "../threads/NewTaskContextPickerScreens";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
-import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsScreen, useSettingsBarOverlap } from "./components/SettingsScreen";
 import {
   NEW_THREAD_DESTINATION_LABEL,
   useScheduledTaskDestinationLabel,
@@ -219,6 +219,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     compactToolbar: true,
   };
   const searchToolbarInset = useSearchToolbarInset(search);
+  const barOverlap = useSettingsBarOverlap();
   // Mounts older settled threads matching the query, which shells may leave out.
   useThreadSearch(
     environmentId !== null && projectId !== null ? [environmentId] : [],
@@ -272,7 +273,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 16,
+          paddingTop: 16 + barOverlap,
           paddingBottom: searchToolbarInset
             ? searchToolbarInset + 16
             : Math.max(insets.bottom, 16) + 16,

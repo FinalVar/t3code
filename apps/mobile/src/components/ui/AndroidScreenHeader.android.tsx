@@ -13,7 +13,7 @@ import { useScaledTextRole } from "../../features/settings/appearance/useScaledT
 import { useToolbarLayout } from "./useToolbarLayout";
 import { useControlTheme } from "./useControlTheme";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
-import { FloatingBarContext } from "./FloatingBar";
+import { FloatingBarCanvasContext, FloatingBarContext } from "./FloatingBar";
 import { LiquidGlass } from "./LiquidGlass";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
@@ -21,7 +21,7 @@ import { themeColorWithAlpha } from "../../lib/mobileTheme";
 
 // iOS 27 keeps a bar button's glass 16 pt from the screen edge; the Compose bar already insets
 // its slots by 4 dp.
-const FLOATING_EDGE_GAP = 12;
+export const FLOATING_EDGE_GAP = 12;
 // How far past the frosted band its fade reaches, so content softens before the band's edge.
 const FLOATING_FADE_OVERHANG = 24;
 // iOS 27's scroll edge: the page color over blurred content, about 85% to 15%.
@@ -31,7 +31,7 @@ const FLOATING_BAND_ALPHA = 0.8;
  * A row of bar buttons. On a floating bar they share one capsule of liquid glass (a lone button
  * gets a circle), inset from the screen edge as iOS sets them.
  */
-function HeaderButtonGroup(props: {
+export function HeaderButtonGroup(props: {
   readonly children: ReactNode;
   readonly floating: boolean;
   readonly edge: "start" | "end";
@@ -71,7 +71,7 @@ function HeaderButtonGroup(props: {
  * iOS's scroll edge behind a floating bar: frosted glass without lens or rim under the status bar
  * and the title, then a short fade so the band has no hard edge.
  */
-function FloatingBarBackdrop(props: { readonly canvas: string }) {
+export function FloatingBarBackdrop(props: { readonly canvas: string }) {
   const tint = themeColorWithAlpha(props.canvas, FLOATING_BAND_ALPHA);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -142,6 +142,7 @@ export function AndroidScreenHeader(props: {
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
   const floating = use(FloatingBarContext) && !props.embedded && !inFormSheet;
+  const canvas = use(FloatingBarCanvasContext);
   const { themeVariables } = useAppearancePreferences();
   const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
   const [headerWidth, setHeaderWidth] = useState(0);
@@ -160,9 +161,7 @@ export function AndroidScreenHeader(props: {
         borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
       }}
     >
-      {floating ? (
-        <FloatingBarBackdrop canvas={themeVariables["--color-thread-canvas"] ?? "#ffffff"} />
-      ) : null}
+      {floating ? <FloatingBarBackdrop canvas={themeVariables[canvas] ?? "#ffffff"} /> : null}
       {inFormSheet ? (
         <View
           pointerEvents="none"

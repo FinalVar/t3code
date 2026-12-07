@@ -136,6 +136,9 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     viewTreeObserver.addOnPreDrawListener(preDraw)
+    // Leaving the window drops the node's offscreen layer, and the blur set on it did not come back
+    // when a screen returned (the glass showed its tint over sharp content), so set it again.
+    effectStale = true
     resolveTarget()
   }
 
@@ -184,6 +187,10 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     node.setPosition(0, 0, width + 2 * pad, height + 2 * pad)
     val canvas = node.beginRecording()
     try {
+      // Where the glass reaches past the target (a bar over the status bar, the target's edge) the
+      // blur would fade to transparent and let sharp content through; an opaque fallback is what
+      // the page would show there.
+      if (Color.alpha(glass.fallbackColor) == 255) canvas.drawColor(glass.fallbackColor)
       canvas.translate((pad - x).toFloat(), (pad - y).toFloat())
       canvas.drawRenderNode(source)
     } finally {

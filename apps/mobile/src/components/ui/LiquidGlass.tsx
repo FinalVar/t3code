@@ -4,6 +4,7 @@ import { View, type ViewProps } from "react-native";
 import type { LiquidGlassProps } from "./LiquidGlass.types";
 
 const UnsupportedGlassContext = createContext(false);
+const UnsupportedOverlayScopeContext = createContext<object | null>(null);
 
 // iOS draws system glass through expo-glass-effect; these only exist so shared screens can mark
 // their backdrop once.
@@ -17,6 +18,17 @@ export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactN
 
 export function LiquidGlass({ fallbackColor, ...props }: LiquidGlassProps) {
   return <View {...props} style={[{ backgroundColor: fallbackColor }, props.style]} />;
+}
+
+export function useOverlayGlassScope(): object | null {
+  return use(UnsupportedOverlayScopeContext);
+}
+
+export function OverlayGlassScope(props: {
+  readonly value: object | null;
+  readonly children: ReactNode;
+}) {
+  return props.children;
 }
 
 export function useHasLiquidGlass() {

@@ -1,9 +1,11 @@
 import { createContext, use, type ComponentProps } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { cn } from "../../lib/cn";
 import { NativeScrollView as ScrollView } from "../../native/NativeScrollViewMarker";
 
 export const ScreenScrollViewBottomInset = createContext(0);
+/** Android: the floating bar the scroll content starts below and scrolls under. */
+export const ScreenScrollViewTopInset = createContext(0);
 /**
  * The screen's surface class. UIKit's scroll-edge material under the header takes the scroll
  * view's own color; a clear scroll view gets the system's near-white bar over the screen's surface.
@@ -12,7 +14,11 @@ export const ScreenScrollViewSurface = createContext<string | undefined>(undefin
 
 export function ScreenScrollView(props: ComponentProps<typeof ScrollView>) {
   const bottomInset = use(ScreenScrollViewBottomInset);
+  const topInset = use(ScreenScrollViewTopInset);
   const surface = use(ScreenScrollViewSurface);
+  const ownPadding = topInset > 0 ? StyleSheet.flatten(props.contentContainerStyle) : undefined;
+  const ownPaddingTop =
+    ownPadding?.paddingTop ?? ownPadding?.paddingVertical ?? ownPadding?.padding;
   return (
     <ScrollView
       {...props}
@@ -29,7 +35,13 @@ export function ScreenScrollView(props: ComponentProps<typeof ScrollView>) {
           maxWidth: 720,
           alignSelf: "center",
         },
+        topInset > 0 && {
+          paddingTop: (typeof ownPaddingTop === "number" ? ownPaddingTop : 0) + topInset,
+        },
       ]}
-    />
+    >
+      {/* A scroll view nested in this one already starts below the bar. */}
+      <ScreenScrollViewTopInset value={0}>{props.children}</ScreenScrollViewTopInset>
+    </ScrollView>
   );
 }

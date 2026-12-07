@@ -8,7 +8,7 @@ import type {
   ViewInstance,
   ViewStyle,
 } from "react-native";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { useHardwareBack } from "../../lib/backHandler";
@@ -20,9 +20,14 @@ import { WindowHingeContext } from "../../native/window-hinge-context";
 import { OverlayPortal } from "./OverlayPortal";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { MenuPopup } from "./MenuPopup";
+import { LiquidGlass, OverlayGlassScope, useOverlayGlassScope } from "./LiquidGlass";
+import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import { themeColorWithAlpha } from "../../lib/mobileTheme";
 
 const SCREEN_MARGIN = 12;
 const ANCHOR_GAP = 6;
+// iOS 27 menus: a rounded slab of frosted glass over the screen.
+const MENU_RADIUS = 22;
 
 // Freeze both snapshots at opening so keyboard and screen reflows cannot flip menu direction.
 type AnchorSnapshot = {
@@ -165,6 +170,12 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
 
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
   const keyboardHeight = useKeyboardState((state) => state.height);
+  const glassScope = useOverlayGlassScope();
+  const { themeVariables, themeAppearance } = useAppearancePreferences();
+  const menuSurface = themeColorWithAlpha(
+    themeVariables["--color-card-alt"],
+    themeAppearance === "dark" ? 0.72 : 0.68,
+  );
   const close = () => {
     setAnchor(null);
     setPath([]);
@@ -187,9 +198,8 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     });
   };
 
-  // Only the in-window (keyboard) presentation needs this; the native popup
-  // handles back itself.
-  useHardwareBack(anchor?.keyboardWasVisible === true, () => {
+  // The menu is drawn in the window rather than as a popup, so Back has to close it here.
+  useHardwareBack(anchor !== null, () => {
     if (path.length > 0) {
       setPath((current) => current.slice(0, -1));
     } else {
@@ -301,51 +311,45 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
             onLayout={measureOverlay}
           >
             <Pressable accessible={false} className="absolute inset-0" onPress={close} />
-            {local === null ? null : !anchor.keyboardWasVisible ? (
-              <MenuPopup
-                // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
-                anchor={windowHinge ? { ...local, x: left, width: menuWidth } : local}
-                menuWidth={menuWidth}
-                actions={levelActions}
-                title={props.title}
-                parent={parent}
-                onPress={onPressItem}
-                onBack={() => setPath((current) => current.slice(0, -1))}
-                onClose={close}
-              />
-            ) : (
-              <View
-                // No entering animation: it freezes this frame before the Compose host reports its size.
-                className="absolute overflow-hidden bg-card-alt shadow-md"
-                style={{
-                  left,
-                  width: menuWidth,
-                  borderRadius: 4 * scale,
-                  ...verticalPlacement,
-                }}
-              >
-                {/* Compose DropdownMenu takes focus; in-window editor menus preserve the keyboard. */}
-
-                {/* The first item tap must act while the keyboard is open. */}
-                <ScrollView
-                  contentContainerStyle={{ paddingVertical: 7 * scale }}
-                  bounces={false}
-                  keyboardShouldPersistTaps="always"
-                  showsVerticalScrollIndicator={false}
-                >
-                  <MenuPopup
-                    inline
-                    anchor={local}
-                    menuWidth={menuWidth}
-                    actions={levelActions}
-                    title={props.title}
-                    parent={parent}
-                    onPress={onPressItem}
-                    onBack={() => setPath((current) => current.slice(0, -1))}
-                    onClose={close}
+            {local === null ? null : (
+              // Drawn in the window, not as a Compose popup: a popup is its own window, so glass
+              // could not see the screen behind it, and in-window menus also keep the keyboard.
+              // No entering animation: it freezes this frame before the Compose host reports its size.
+              <OverlayGlassScope value={glassScope}>
+                <View className="absolute" style={{ left, width: menuWidth, ...verticalPlacement }}>
+                  <LiquidGlass
+                    pointerEvents="none"
+                    style={StyleSheet.absoluteFill}
+                    cornerRadius={MENU_RADIUS}
+                    blurRadius={18}
+                    lensHeight={12}
+                    lensAmount={18}
+                    surfaceColor={menuSurface}
+                    shadowOpacity={0.16}
                   />
-                </ScrollView>
-              </View>
+                  <View className="overflow-hidden" style={{ borderRadius: MENU_RADIUS }}>
+                    {/* The first item tap must act while the keyboard is open. */}
+                    <ScrollView
+                      contentContainerStyle={{ paddingVertical: 7 * scale }}
+                      bounces={false}
+                      keyboardShouldPersistTaps="always"
+                      showsVerticalScrollIndicator={false}
+                    >
+                      <MenuPopup
+                        inline
+                        anchor={local}
+                        menuWidth={menuWidth}
+                        actions={levelActions}
+                        title={props.title}
+                        parent={parent}
+                        onPress={onPressItem}
+                        onBack={() => setPath((current) => current.slice(0, -1))}
+                        onClose={close}
+                      />
+                    </ScrollView>
+                  </View>
+                </View>
+              </OverlayGlassScope>
             )}
           </View>
         </OverlayPortal>

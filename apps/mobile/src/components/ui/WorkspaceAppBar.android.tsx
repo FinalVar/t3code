@@ -12,10 +12,18 @@ import {
 } from "react";
 import { Pressable, View } from "react-native";
 
+import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
-import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
+import {
+  AndroidHeaderIconButton,
+  FloatingBarBackdrop,
+  FLOATING_EDGE_GAP,
+  HeaderButtonGroup,
+} from "./AndroidScreenHeader.android";
 import { AppText } from "./AppText";
+import { FloatingBarContext } from "./FloatingBar";
+import { LiquidGlass, LiquidGlassScope, LiquidGlassTarget } from "./LiquidGlass";
 import { NativeAppBar } from "./NativeAppBar.android";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
@@ -27,6 +35,7 @@ const COMPOSE_ICON = require("../../../assets/icons/compose.xml");
 // Material TopAppBar: 48dp icon buttons, the last one 4dp from the end.
 const ACTION_SIZE = 48;
 const ACTION_END_INSET = 4;
+const TOP_APP_BAR_ROW_HEIGHT = 64;
 
 export interface WorkspaceAppBarProps {
   readonly title: string;
@@ -86,8 +95,9 @@ const WorkspaceAppBarStoreContext = createContext<ReturnType<
 > | null>(null);
 
 /**
- * Hosts one app bar above a set of workspace tab panes, so a tab switch swaps the bar's contents
- * instead of mounting a Compose bar per pane. The shown tab projects its contents into it.
+ * Hosts one app bar over a set of workspace tab panes, so a tab switch swaps the bar's contents
+ * instead of mounting a Compose bar per pane. The shown tab projects its contents into it. The bar
+ * floats as liquid glass and the panes run under it, as on iOS.
  */
 export function WorkspaceAppBarScope(props: {
   readonly children: ReactNode;
@@ -98,8 +108,16 @@ export function WorkspaceAppBarScope(props: {
   const enabled = props.enabled ?? true;
   return (
     <WorkspaceAppBarStoreContext value={enabled ? store : null}>
-      {enabled ? <WorkspaceAppBarHost /> : null}
-      {props.children}
+      <LiquidGlassScope>
+        <FloatingBarContext value={enabled}>
+          <LiquidGlassTarget style={{ flex: 1 }}>{props.children}</LiquidGlassTarget>
+          {enabled ? (
+            <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
+              <WorkspaceAppBarHost />
+            </View>
+          ) : null}
+        </FloatingBarContext>
+      </LiquidGlassScope>
     </WorkspaceAppBarStoreContext>
   );
 }
@@ -144,6 +162,13 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
   const { height, paddingTop, paddingBottom } = useToolbarLayout();
+  const floating = use(FloatingBarContext);
+  const { themeVariables } = useAppearancePreferences();
+  // Floating, the actions sit in one glass capsule 16 dp from the edge, as iOS sets them.
+  const actionsEndInset = ACTION_END_INSET + (floating ? FLOATING_EDGE_GAP : 0);
+  // Material 3 lays the bar's row out at most 64 dp tall from its top, so a taller bar (large
+  // font scales) keeps its actions there rather than centered.
+  const actionsTop = (Math.min(height, TOP_APP_BAR_ROW_HEIGHT) - ACTION_SIZE) / 2;
   const filterMenu = filter ? (
     <AndroidAnchoredMenu
       actions={filter.actions}
@@ -174,23 +199,45 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
     </AndroidAnchoredMenu>
   ) : null;
   return (
-    <View className="bg-header" style={{ paddingTop, paddingBottom }}>
+    <View className={floating ? undefined : "bg-header"} style={{ paddingTop, paddingBottom }}>
+      {floating ? (
+        <FloatingBarBackdrop canvas={themeVariables["--color-screen"] ?? "#ffffff"} />
+      ) : null}
       {searching ? (
         <View
           className="flex-row items-center gap-1"
           style={{ height, paddingHorizontal: ACTION_END_INSET }}
         >
-          <AndroidHeaderIconButton
-            accessibilityLabel={gt`Close search`}
-            icon="arrow.left"
-            onPress={search.onClose}
-          />
+          <HeaderButtonGroup floating={floating} edge="start">
+            <AndroidHeaderIconButton
+              accessibilityLabel={gt`Close search`}
+              icon="arrow.left"
+              onPress={search.onClose}
+            />
+          </HeaderButtonGroup>
           {search.field}
-          {filterMenu}
+          {filterMenu ? (
+            <HeaderButtonGroup floating={floating} edge="end">
+              {filterMenu}
+            </HeaderButtonGroup>
+          ) : null}
         </View>
       ) : (
         <View>
+          {floating ? (
+            <LiquidGlass
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                right: actionsEndInset,
+                top: actionsTop,
+                width: ACTION_SIZE * 3,
+                height: ACTION_SIZE,
+              }}
+            />
+          ) : null}
           <NativeAppBar
+            transparent={floating}
             title={
               <RNHostView matchContents={{ vertical: true }}>
                 <View
@@ -241,6 +288,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                 >
                   <Icon source={COMPOSE_ICON} size={24} tint={compose ? tint : "transparent"} />
                 </IconButton>
+                {floating ? <Box modifiers={[size(FLOATING_EDGE_GAP, ACTION_SIZE)]} /> : null}
               </>
             }
           />
@@ -248,8 +296,8 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             <View
               className="absolute"
               style={{
-                right: ACTION_END_INSET + ACTION_SIZE,
-                top: (height - ACTION_SIZE) / 2,
+                right: actionsEndInset + ACTION_SIZE,
+                top: actionsTop,
               }}
             >
               {filterMenu}

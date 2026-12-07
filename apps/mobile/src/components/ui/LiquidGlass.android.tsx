@@ -37,11 +37,34 @@ interface GlassScope {
 }
 
 const GlassScopeContext = createContext<GlassScope | null>(null);
+// Kept inside the target too: an overlay drawn outside every target (a menu in the window's overlay
+// host) can still sample the screen it was opened from.
+const OverlayGlassScopeContext = createContext<GlassScope | null>(null);
 
 /** Glass inside this scope samples the scope's target, which must not contain it. */
 export function LiquidGlassScope(props: { readonly children: ReactNode }) {
   const [tag, setTag] = useState<number | null>(null);
-  return <GlassScopeContext value={{ tag, setTag }}>{props.children}</GlassScopeContext>;
+  const scope = { tag, setTag };
+  return (
+    <GlassScopeContext value={scope}>
+      <OverlayGlassScopeContext value={scope}>{props.children}</OverlayGlassScopeContext>
+    </GlassScopeContext>
+  );
+}
+
+/** The scope an overlay opened here may sample, for {@link OverlayGlassScope}. */
+export function useOverlayGlassScope(): object | null {
+  return use(OverlayGlassScopeContext);
+}
+
+/** Lets glass in an overlay rendered elsewhere sample the screen it was opened from. */
+export function OverlayGlassScope(props: {
+  readonly value: object | null;
+  readonly children: ReactNode;
+}) {
+  return (
+    <GlassScopeContext value={props.value as GlassScope | null}>{props.children}</GlassScopeContext>
+  );
 }
 
 /** The content glass in the enclosing scope shows through. Glass inside it gets no backdrop. */

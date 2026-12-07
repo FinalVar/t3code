@@ -10,7 +10,13 @@ import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
+import {
+  AndroidHeaderIconButton,
+  AndroidScreenHeader,
+  FloatingBarBackdrop,
+  HeaderButtonGroup,
+} from "./AndroidScreenHeader.android";
+import { FloatingBarCanvasContext, FloatingBarContext } from "./FloatingBar";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
 import { Button } from "./Button";
@@ -82,6 +88,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const { search, searchState } = props;
   const inFormSheet = use(RoutedFormSheetContext);
   const { height, paddingTop, paddingBottom } = useToolbarLayout(props.sheet || inFormSheet);
+  const floating = use(FloatingBarContext) && !props.sheet && !inFormSheet;
+  const canvas = use(FloatingBarCanvasContext);
   const { themeVariables } = useAppearancePreferences();
   const inWorkspace = useHasWorkspaceAppBar();
   const sidebarToggle = useSidebarToggle();
@@ -256,42 +264,48 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       </>
     );
   }
+  const searchLeading = inline ? (
+    props.onClose ? (
+      <ScreenHeaderButton
+        accessibilityLabel={props.closeAccessibilityLabel ?? gt`Close`}
+        icon="xmark"
+        onPress={props.onClose}
+      />
+    ) : props.onBack ? (
+      <ScreenHeaderButton
+        accessibilityLabel={gt`Navigate up`}
+        icon="arrow.left"
+        onPress={props.onBack}
+      />
+    ) : null
+  ) : (
+    <ScreenHeaderButton
+      accessibilityLabel={search.closeAccessibilityLabel ?? gt`Close search`}
+      icon="arrow.left"
+      onPress={closeSearch}
+    />
+  );
   return (
     <>
       {options}
       {searching ? (
         <View
-          className="border-b border-header-border bg-header"
+          className={floating ? undefined : "border-b border-header-border bg-header"}
           // Match Material TopAppBar's 4dp icon inset so buttons stay where the bar drew them.
           style={{
             paddingTop,
             paddingBottom,
             paddingHorizontal: 4,
-            borderBottomWidth: props.hideBottomBorder ? 0 : undefined,
+            borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
           }}
         >
+          {floating ? <FloatingBarBackdrop canvas={themeVariables[canvas] ?? "#ffffff"} /> : null}
           <View className="flex-row items-center gap-1" style={{ height }}>
-            {inline ? (
-              props.onClose ? (
-                <ScreenHeaderButton
-                  accessibilityLabel={props.closeAccessibilityLabel ?? gt`Close`}
-                  icon="xmark"
-                  onPress={props.onClose}
-                />
-              ) : props.onBack ? (
-                <ScreenHeaderButton
-                  accessibilityLabel={gt`Navigate up`}
-                  icon="arrow.left"
-                  onPress={props.onBack}
-                />
-              ) : null
-            ) : (
-              <ScreenHeaderButton
-                accessibilityLabel={search.closeAccessibilityLabel ?? gt`Close search`}
-                icon="arrow.left"
-                onPress={closeSearch}
-              />
-            )}
+            {searchLeading ? (
+              <HeaderButtonGroup floating={floating} edge="start">
+                {searchLeading}
+              </HeaderButtonGroup>
+            ) : null}
             {searchField}
             {inline ? menuView : null}
             {inline ? confirmButton : null}

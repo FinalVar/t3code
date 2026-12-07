@@ -184,8 +184,9 @@ type HomeListItem = ThreadListV2ListItem | ThreadListV2ShelfSpacerItem;
 // rows that are already built instead of rows still being rebuilt.
 const THREAD_LIST_V2_DRAW_DISTANCE = 1_000;
 
-function HomeTopContentSpacer() {
-  return <View className="h-4" />;
+/** Android: 16 dp above the first row, below the bar when it floats over the list. */
+function HomeTopContentSpacer(props: { readonly barInset: number }) {
+  return <View style={{ height: props.barInset + 16 }} />;
 }
 
 function HomeScrollView(props: ComponentProps<typeof ScrollView>) {
@@ -795,7 +796,7 @@ export function HomeScreen(props: HomeScreenProps) {
             style={{
               paddingBottom:
                 Platform.OS === "ios" ? iosBottomClearance : Math.max(insets.bottom, 24),
-              paddingTop: emptyTopInset,
+              paddingTop: Platform.OS === "android" ? contentTopInset : emptyTopInset,
               paddingLeft: 32 + (contentSideInsets?.left ?? 0),
               paddingRight: 32 + (contentSideInsets?.right ?? 0),
             }}
@@ -831,7 +832,8 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  const listHeader = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
+  const listHeader =
+    Platform.OS === "ios" ? undefined : <HomeTopContentSpacer barInset={contentTopInset} />;
 
   const v2ListHeader = (
     <>
@@ -904,7 +906,7 @@ export function HomeScreen(props: HomeScreenProps) {
       <ScreenContent surface="screen">
         <View
           className="flex-1 items-center justify-center px-4"
-          style={{ paddingBottom: insets.bottom }}
+          style={{ paddingTop: contentTopInset, paddingBottom: insets.bottom }}
         >
           {v2ListEmpty}
         </View>
