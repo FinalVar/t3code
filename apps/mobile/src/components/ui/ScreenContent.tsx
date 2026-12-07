@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { Platform, View, type LayoutChangeEvent } from "react-native";
 
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
+import { FloatingBarContext } from "./FloatingBar";
 
 const SURFACE_CLASS_NAMES = {
   sheet: "bg-sheet-solid",
@@ -29,6 +30,7 @@ export function ScreenContent({
   readonly onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { layout } = useAdaptiveWorkspaceLayout();
+  const floatingBar = use(FloatingBarContext);
   if (Platform.OS !== "android") {
     return onLayout ? (
       <View className="flex-1" onLayout={onLayout}>
@@ -36,6 +38,19 @@ export function ScreenContent({
       </View>
     ) : (
       children
+    );
+  }
+
+  // Under a floating bar the body runs to the top edge, so there is no card to round.
+  if (floatingBar) {
+    return (
+      <View
+        className={`flex-1 ${SURFACE_CLASS_NAMES[surface]}`}
+        collapsable={false}
+        onLayout={onLayout}
+      >
+        {children}
+      </View>
     );
   }
 

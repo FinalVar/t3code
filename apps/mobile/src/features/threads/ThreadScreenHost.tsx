@@ -6,7 +6,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { FloatingBarContext } from "../../components/ui/FloatingBar";
+import { LiquidGlassScope } from "../../components/ui/LiquidGlass";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
@@ -117,12 +119,32 @@ function ThreadScreenOutlet() {
   if (content === null) return null;
   const screenProps = "props" in content ? content.props : null;
   const fallback = "fallback" in content ? content.fallback : null;
+  const body = (
+    <ScreenContent surface="canvas">
+      {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+    </ScreenContent>
+  );
+  if (Platform.OS === "android") {
+    // The bar floats over the conversation as glass; the conversation scrolls under it and the
+    // composer, and both sample it as their backdrop.
+    const floating = content.header != null;
+    return (
+      <LiquidGlassScope>
+        <FloatingBarContext value={floating}>
+          {body}
+          {floating ? (
+            <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
+              {content.header}
+            </View>
+          ) : null}
+        </FloatingBarContext>
+      </LiquidGlassScope>
+    );
+  }
   return (
     <>
       {content.header}
-      <ScreenContent surface="canvas">
-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
-      </ScreenContent>
+      {body}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import type { ReactNode, Ref } from "react";
 import {
   Platform,
+  StyleSheet,
   View,
   type ColorValue,
   type ViewInstance,
@@ -14,6 +15,7 @@ import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { cn } from "../../lib/cn";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { GlassBackdrop } from "./GlassBackdrop";
+import { LiquidGlass, useHasLiquidGlass } from "./LiquidGlass";
 
 // Explicit mappings keep the native glassEffectStyle enum out of style-array conversion.
 const ThemedGlassView = withUniwind(GlassView, {
@@ -31,6 +33,8 @@ interface GlassSurfaceProps extends ViewProps {
   readonly chrome?: "default" | "none";
   readonly fallbackColor?: ColorValue;
   readonly fallbackClassName?: string;
+  /** Android liquid glass corner in dp when the style animates its radius; -1 for a capsule. */
+  readonly cornerRadius?: number;
 }
 
 export function GlassSurface({
@@ -42,11 +46,14 @@ export function GlassSurface({
   tintColorClassName,
   fallbackColor,
   fallbackClassName,
+  cornerRadius,
   className,
   style,
   ...props
 }: GlassSurfaceProps) {
   const { themeAppearance } = useAppearancePreferences();
+  // Android: inside a screen that marked its content as the glass backdrop.
+  const hasLiquidGlass = useHasLiquidGlass();
   const isDarkMode = themeAppearance === "dark";
   const supportsGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable();
   const hasShadow = chrome !== "none" && Platform.OS !== "android";
@@ -81,6 +88,28 @@ export function GlassSurface({
       >
         {children}
       </ThemedGlassView>
+    );
+  }
+
+  if (Platform.OS === "android" && hasLiquidGlass) {
+    // The glass draws its own rim light, so the fallback's border would double it.
+    const flatRadius = StyleSheet.flatten(style)?.borderRadius;
+    return (
+      <View
+        {...props}
+        ref={ref}
+        className={cn("border-0 border-transparent", className)}
+        style={[surfaceStyle, style]}
+      >
+        <LiquidGlass
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          cornerRadius={
+            cornerRadius ?? (typeof flatRadius === "number" ? flatRadius : MOBILE_SHAPE.glass)
+          }
+        />
+        {children}
+      </View>
     );
   }
 

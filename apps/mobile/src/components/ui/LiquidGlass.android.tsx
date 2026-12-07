@@ -76,7 +76,7 @@ export function LiquidGlass({
   lensHeight = 16,
   lensAmount = 26,
   dispersion = true,
-  saturation = 1.5,
+  saturation,
   surfaceColor,
   fallbackColor,
   highlight = 0.5,
@@ -84,7 +84,10 @@ export function LiquidGlass({
   ...props
 }: LiquidGlassProps) {
   const scope = use(GlassScopeContext);
-  const { themeVariables } = useAppearancePreferences();
+  const { themeVariables, themeAppearance } = useAppearancePreferences();
+  // iOS 27's bar glass, as FlClash measured it: a white wash at about half opacity and saturation
+  // near 2 in light; a denser wash and less saturation in dark.
+  const dark = themeAppearance === "dark";
   return (
     <NativeGlass
       {...props}
@@ -95,9 +98,9 @@ export function LiquidGlass({
       lensHeight={lensHeight}
       lensAmount={lensAmount}
       dispersion={dispersion}
-      saturation={saturation}
+      saturation={saturation ?? (dark ? 1.6 : 1.9)}
       surfaceColor={colorNumber(
-        surfaceColor ?? themeColorWithAlpha(themeVariables["--color-screen"], 0.4),
+        surfaceColor ?? themeColorWithAlpha(themeVariables["--color-screen"], dark ? 0.6 : 0.5),
       )}
       fallbackColor={colorNumber(fallbackColor ?? themeVariables["--color-glass-fallback"])}
       highlight={highlight}

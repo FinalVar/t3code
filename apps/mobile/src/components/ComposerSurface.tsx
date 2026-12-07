@@ -215,6 +215,7 @@ export function ComposerSurface(props: {
         glassEffectStyle="regular"
         pointerEvents="none"
         tintColor="transparent"
+        cornerRadius={targetBorderRadius}
         layout={layoutTransition}
         style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
       >

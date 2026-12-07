@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useToolbarLayout } from "./useToolbarLayout";
+import { FloatingBarContext } from "./FloatingBar";
 
 /**
  * How far below the screen's top edge its AppBar ends: where content that scrolls under a
@@ -30,22 +31,26 @@ export function useBarInset(): number {
 
 /**
  * How far the bar covers the top of the body below it: the bar inset where the body runs under
- * the iOS bar, 0 on Android, where the bar sits above the body in flow.
+ * the iOS bar or a floating Android bar, 0 where the Android bar sits above the body in flow.
  */
 export function useBarOverlap(): number {
   const barInset = useBarInset();
-  return Platform.OS === "android" ? 0 : barInset;
+  const floating = use(FloatingBarContext);
+  return Platform.OS === "android" && !floating ? 0 : barInset;
 }
 
 /**
  * The content's top safe area under the AppBar: the height of the iOS bar its column lays content
- * under, glass or solid, and zero on Android, where the bar sits in flow. For manual scroll
- * content insets.
+ * under, glass or solid; on Android the floating bar's height, or zero where the bar sits in flow.
+ * For manual scroll content insets.
  */
 export function useContentTopInset(): number {
   const insets = useSafeAreaInsets();
   const columnMetrics = useNativeColumnLayoutMetrics();
-  return Platform.OS === "ios" ? (columnMetrics?.safeArea.top ?? insets.top) : 0;
+  const barInset = useBarInset();
+  const floating = use(FloatingBarContext);
+  if (Platform.OS === "ios") return columnMetrics?.safeArea.top ?? insets.top;
+  return floating ? barInset : 0;
 }
 
 /** The content's bottom safe area on iOS, which a list with manual insets must add itself. */
