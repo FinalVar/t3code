@@ -16,6 +16,7 @@ import { cn } from "../../lib/cn";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { GlassBackdrop } from "./GlassBackdrop";
 import { LiquidGlass, useHasLiquidGlass } from "./LiquidGlass";
+import type { LiquidGlassVariant } from "./LiquidGlass.types";
 
 // Explicit mappings keep the native glassEffectStyle enum out of style-array conversion.
 const ThemedGlassView = withUniwind(GlassView, {
@@ -35,6 +36,8 @@ interface GlassSurfaceProps extends ViewProps {
   readonly fallbackClassName?: string;
   /** Android liquid glass corner in dp when the style animates its radius; -1 for a capsule. */
   readonly cornerRadius?: number;
+  /** Android liquid glass: `pill` for a bar that content runs under, as the composer. */
+  readonly glassVariant?: LiquidGlassVariant;
 }
 
 export function GlassSurface({
@@ -47,6 +50,7 @@ export function GlassSurface({
   fallbackColor,
   fallbackClassName,
   cornerRadius,
+  glassVariant,
   className,
   style,
   ...props
@@ -104,6 +108,7 @@ export function GlassSurface({
         <LiquidGlass
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
+          variant={glassVariant}
           cornerRadius={
             cornerRadius ?? (typeof flatRadius === "number" ? flatRadius : MOBILE_SHAPE.glass)
           }

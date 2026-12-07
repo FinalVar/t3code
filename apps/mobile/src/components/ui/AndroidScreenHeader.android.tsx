@@ -14,19 +14,23 @@ import { useToolbarLayout } from "./useToolbarLayout";
 import { useControlTheme } from "./useControlTheme";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
 import { FloatingBarContext } from "./FloatingBar";
-import { LiquidGlass } from "./LiquidGlass";
+import { GlassPress, LiquidGlass } from "./LiquidGlass";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { AppText } from "./AppText";
 
-// iOS 27 keeps a bar button's glass 16 pt from the screen edge; the Compose bar already insets
-// its slots by 4 dp.
+// iOS 27 keeps a bar button's glass 16 pt from the screen edge; the bar insets its rows by 4 dp.
 export const FLOATING_EDGE_GAP = 12;
-// Room either side of the title inside its capsule.
+const BAR_ROW_INSET = 4;
+// Material 3 lays a bar's row out at most 64 dp tall from its top, so a taller bar (large font
+// scales) keeps its buttons there rather than centered.
+export const TOP_APP_BAR_ROW_HEIGHT = 64;
+// Room either side of the title inside its capsule, and between it and the buttons' glass.
 const FLOATING_TITLE_PADDING = 16;
+const FLOATING_TITLE_GAP = 8;
 
 /**
  * A row of bar buttons. On a floating bar they share one capsule of liquid glass (a lone button
- * gets a circle), inset from the screen edge as iOS sets them.
+ * gets a circle), inset from the screen edge as iOS sets them, which swells under a finger.
  */
 export function HeaderButtonGroup(props: {
   readonly children: ReactNode;
@@ -41,55 +45,110 @@ export function HeaderButtonGroup(props: {
       </View>
     );
   }
-  // Padding, not margin: the Compose slot sizes itself to the view's frame, which leaves margins
-  // out, so a margin would push the glass under the title.
   return (
     <View
       collapsable={false}
+      pointerEvents="box-none"
       style={{
         paddingLeft: props.edge === "start" ? FLOATING_EDGE_GAP : 0,
         paddingRight: props.edge === "end" ? FLOATING_EDGE_GAP : 0,
       }}
     >
-      <View
-        collapsable={false}
-        className="flex-row items-center"
-        style={{ height: buttonSize, minWidth: buttonSize }}
+      <GlassPress
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          height: buttonSize,
+          minWidth: buttonSize,
+        }}
       >
-        {/* No shadow: the Compose slot clips it to a visible box. */}
         <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
         {props.children}
-      </View>
+      </GlassPress>
     </View>
   );
 }
 
 /**
  * A floating bar has no band behind it, so the page stays sharp around its glass. The title rides
- * its own capsule of glass instead, as iOS sets a name in Messages, and hugs its text.
+ * its own capsule of glass instead, as iOS sets a name in Messages, and hugs its text; it shrinks
+ * and truncates when the row is short. `interactive` swells it under a finger, for a title that
+ * opens something.
  */
-export function FloatingBarTitle(props: { readonly children: ReactNode }) {
+export function FloatingBarTitle(props: {
+  readonly children: ReactNode;
+  readonly interactive?: boolean;
+}) {
   const { buttonSize } = useAndroidControlSizing();
   return (
-    <View collapsable={false} className="flex-row">
-      <View
-        collapsable={false}
-        className="shrink justify-center"
-        style={{ height: buttonSize, paddingHorizontal: FLOATING_TITLE_PADDING }}
-      >
-        <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
+    <GlassPress
+      enabled={props.interactive === true}
+      style={{
+        flexShrink: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        height: buttonSize,
+        paddingHorizontal: FLOATING_TITLE_PADDING,
+        minWidth: 0,
+      }}
+    >
+      <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
+      <View className="shrink flex-row items-center" style={{ minWidth: 0 }}>
         {props.children}
       </View>
-    </View>
+    </GlassPress>
   );
 }
 
 /** The bar's own title on a floating bar: one smaller line, no subtitle. */
 export function FloatingBarTitleText(props: { readonly title: string }) {
   return (
-    <AppText textRole="body" numberOfLines={1} className="font-t3-bold text-header-foreground">
+    <AppText
+      textRole="body"
+      numberOfLines={1}
+      className="shrink font-t3-bold text-header-foreground"
+    >
       {props.title}
     </AppText>
+  );
+}
+
+/**
+ * The floating bar, laid out by React Native alone: hosted in the Compose bar's slots, the title
+ * took whatever width Compose measured before the text did, which on some phones was nothing, and
+ * the slots clip glass that swells past them.
+ */
+export function FloatingBarRow(props: {
+  readonly height: number;
+  readonly leading?: ReactNode;
+  readonly title?: ReactNode;
+  readonly trailing?: ReactNode;
+}) {
+  return (
+    <View pointerEvents="box-none" style={{ height: props.height }}>
+      <View
+        pointerEvents="box-none"
+        className="flex-row items-center"
+        style={{
+          height: Math.min(props.height, TOP_APP_BAR_ROW_HEIGHT),
+          paddingHorizontal: BAR_ROW_INSET,
+        }}
+      >
+        {props.leading ?? null}
+        <View
+          pointerEvents="box-none"
+          className="flex-1 flex-row items-center"
+          style={{
+            minWidth: 0,
+            paddingLeft: props.leading ? FLOATING_TITLE_GAP : FLOATING_EDGE_GAP,
+            paddingRight: FLOATING_TITLE_GAP,
+          }}
+        >
+          {props.title ?? null}
+        </View>
+        {props.trailing ?? null}
+      </View>
+    </View>
   );
 }
 
@@ -121,6 +180,8 @@ export function AndroidScreenHeader(props: {
   readonly title: string;
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;
+  /** A floating bar shows no title, only its buttons' glass (the thread screen). */
+  readonly hideFloatingTitle?: boolean;
   readonly actions?: ReadonlyArray<AndroidHeaderAction>;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
@@ -134,21 +195,114 @@ export function AndroidScreenHeader(props: {
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
   const floating = use(FloatingBarContext) && !props.embedded && !inFormSheet;
-  const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
+  const { height, paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
   const [headerWidth, setHeaderWidth] = useState(0);
   const { visibleActions, overflowActions } = splitAndroidHeaderActions(
     props.actions ?? [],
     headerWidth >= 600,
   );
 
+  const navigation =
+    props.onBack || props.leading ? (
+      <HeaderButtonGroup floating={floating} edge="start">
+        {props.onBack ? (
+          <IconButton
+            accessibilityLabel={gt`Navigate up`}
+            icon="arrow.left"
+            tintColorClassName="accent-header-foreground"
+            onPress={props.onBack}
+          />
+        ) : null}
+
+        {props.leading}
+      </HeaderButtonGroup>
+    ) : undefined;
+  const actions =
+    visibleActions.length > 0 || overflowActions.length > 0 || props.trailing ? (
+      <HeaderButtonGroup floating={floating} edge="end">
+        {visibleActions.map((action) =>
+          action.loading ? (
+            <View
+              key={action.accessibilityLabel}
+              accessibilityLabel={action.accessibilityLabel}
+              className="size-12 items-center justify-center"
+            >
+              <AppActivityIndicator colorClassName="accent-header-foreground" />
+            </View>
+          ) : (
+            <AndroidHeaderIconButton
+              key={action.accessibilityLabel}
+              accessibilityLabel={action.accessibilityLabel}
+              disabled={action.disabled}
+              selected={action.selected}
+              icon={action.icon}
+              iconScale={action.iconScale}
+              onPress={action.onPress}
+            />
+          ),
+        )}
+        {overflowActions.length > 0 ? (
+          <AndroidAnchoredMenu
+            actions={overflowActions.map((action, index) => ({
+              id: String(index),
+              title: action.accessibilityLabel,
+              subtitle: action.subtitle,
+              state: action.selected ? "on" : undefined,
+              attributes: {
+                disabled: Boolean(action.disabled),
+                destructive: action.destructive,
+              },
+            }))}
+            onPressAction={({ nativeEvent }) =>
+              overflowActions[Number(nativeEvent.event)]?.onPress()
+            }
+          >
+            {(open) => (
+              <IconButton
+                accessibilityLabel={gt`More actions`}
+                icon="ellipsis"
+                tintColorClassName="accent-header-foreground"
+                onPress={open}
+              />
+            )}
+          </AndroidAnchoredMenu>
+        ) : null}
+        {props.trailing}
+      </HeaderButtonGroup>
+    ) : undefined;
+
+  if (floating) {
+    // Only the glass takes touches: the page stays reachable around it.
+    return (
+      <View
+        pointerEvents="box-none"
+        onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
+        style={{ paddingTop, paddingBottom }}
+      >
+        <FloatingBarRow
+          height={height}
+          leading={navigation}
+          title={
+            props.hideFloatingTitle ? null : (
+              <FloatingBarTitle>
+                {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
+              </FloatingBarTitle>
+            )
+          }
+          trailing={actions}
+        />
+      </View>
+    );
+  }
+
   return (
     <View
       onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
-      className={floating ? undefined : "border-b border-header-border bg-header"}
+      className="border-b border-header-border bg-header"
       style={{
         paddingTop,
         paddingBottom,
-        borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
+        borderBottomWidth: props.hideBottomBorder ? 0 : undefined,
       }}
     >
       {inFormSheet ? (
@@ -158,33 +312,9 @@ export function AndroidScreenHeader(props: {
         />
       ) : null}
       <NativeAppBar
-        transparent={floating}
-        navigationIcon={
-          props.onBack || props.leading ? (
-            <HeaderButtonGroup floating={floating} edge="start">
-              {props.onBack ? (
-                <IconButton
-                  accessibilityLabel={gt`Navigate up`}
-                  icon="arrow.left"
-                  tintColorClassName="accent-header-foreground"
-                  onPress={props.onBack}
-                />
-              ) : null}
-
-              {props.leading}
-            </HeaderButtonGroup>
-          ) : undefined
-        }
+        navigationIcon={navigation}
         title={
-          floating ? (
-            <RNHostView matchContents={{ vertical: true }}>
-              <View collapsable={false}>
-                <FloatingBarTitle>
-                  {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
-                </FloatingBarTitle>
-              </View>
-            </RNHostView>
-          ) : props.titleContent ? (
+          props.titleContent ? (
             <RNHostView matchContents={{ vertical: true }}>
               <View collapsable={false}>{props.titleContent}</View>
             </RNHostView>
@@ -220,60 +350,7 @@ export function AndroidScreenHeader(props: {
             </Column>
           )
         }
-        actions={
-          visibleActions.length > 0 || overflowActions.length > 0 || props.trailing ? (
-            <HeaderButtonGroup floating={floating} edge="end">
-              {visibleActions.map((action) =>
-                action.loading ? (
-                  <View
-                    key={action.accessibilityLabel}
-                    accessibilityLabel={action.accessibilityLabel}
-                    className="size-12 items-center justify-center"
-                  >
-                    <AppActivityIndicator colorClassName="accent-header-foreground" />
-                  </View>
-                ) : (
-                  <AndroidHeaderIconButton
-                    key={action.accessibilityLabel}
-                    accessibilityLabel={action.accessibilityLabel}
-                    disabled={action.disabled}
-                    selected={action.selected}
-                    icon={action.icon}
-                    iconScale={action.iconScale}
-                    onPress={action.onPress}
-                  />
-                ),
-              )}
-              {overflowActions.length > 0 ? (
-                <AndroidAnchoredMenu
-                  actions={overflowActions.map((action, index) => ({
-                    id: String(index),
-                    title: action.accessibilityLabel,
-                    subtitle: action.subtitle,
-                    state: action.selected ? "on" : undefined,
-                    attributes: {
-                      disabled: Boolean(action.disabled),
-                      destructive: action.destructive,
-                    },
-                  }))}
-                  onPressAction={({ nativeEvent }) =>
-                    overflowActions[Number(nativeEvent.event)]?.onPress()
-                  }
-                >
-                  {(open) => (
-                    <IconButton
-                      accessibilityLabel={gt`More actions`}
-                      icon="ellipsis"
-                      tintColorClassName="accent-header-foreground"
-                      onPress={open}
-                    />
-                  )}
-                </AndroidAnchoredMenu>
-              ) : null}
-              {props.trailing}
-            </HeaderButtonGroup>
-          ) : undefined
-        }
+        actions={actions}
       />
     </View>
   );

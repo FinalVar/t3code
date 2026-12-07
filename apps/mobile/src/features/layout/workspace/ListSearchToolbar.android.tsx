@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import { BackHandler, Keyboard } from "react-native";
 import { AppBar } from "../../../components/ui/AppBar";
+import { FloatingBarContext } from "../../../components/ui/FloatingBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
@@ -20,6 +21,7 @@ export function ListSearchToolbar(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const floating = use(FloatingBarContext);
   const { filters, tab: section } = props;
   const workspace = useWorkspaceTabControls()!;
   const { dispatch, getScrollOffset, recordScrollOffset, isTabActive } = workspace;
@@ -62,7 +64,8 @@ export function ListSearchToolbar(props: {
       title="T3 Code"
       titleContent={
         <WorkspaceConnectionTitle
-          grow
+          // The floating bar's title capsule hugs it.
+          grow={!floating}
           onPress={() => openSettings(navigation, "SettingsEnvironments")}
           brand={<SharedSlotTitle tab={section} />}
         />

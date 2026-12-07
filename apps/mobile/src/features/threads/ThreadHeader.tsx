@@ -107,6 +107,8 @@ export function ThreadHeader(props: {
         ) : undefined
       }
       hideBottomBorder
+      // The conversation is the page: the floating bar keeps only its buttons.
+      hideFloatingTitle
     />
   );
 }

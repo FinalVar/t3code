@@ -1,20 +1,22 @@
 import type { ViewProps } from "react-native";
 
+/**
+ * FlClash's iOS 27 glass styles (prism_ui `LiquidGlassStyle`): `regular` for bar buttons and
+ * chips, `pill` for a bar that content runs under (the composer, as the tab bar), `menu` for
+ * menu cards.
+ */
+export type LiquidGlassVariant = "regular" | "pill" | "menu";
+
 export interface LiquidGlassProps extends ViewProps {
   /** dp; negative draws a capsule. */
   readonly cornerRadius?: number;
-  readonly blurRadius?: number;
-  /** How far in from the rim the backdrop bends, in dp. */
-  readonly lensHeight?: number;
-  /** How far the rim pulls the backdrop inward, in dp. */
-  readonly lensAmount?: number;
-  readonly dispersion?: boolean;
-  readonly saturation?: number;
-  /** Tint over the backdrop; defaults to the screen color at 40% opacity. */
-  readonly surfaceColor?: string;
+  readonly variant?: LiquidGlassVariant;
   /** Painted instead when there is no backdrop to sample. */
   readonly fallbackColor?: string;
-  /** Rim light opacity, 0 to 1. */
-  readonly highlight?: number;
   readonly shadowOpacity?: number;
+}
+
+export interface GlassPressProps extends ViewProps {
+  /** Defaults to true. */
+  readonly enabled?: boolean;
 }

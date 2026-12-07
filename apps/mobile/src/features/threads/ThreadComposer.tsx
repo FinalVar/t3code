@@ -61,6 +61,7 @@ import { useEnvironmentScopeDenied } from "../../state/session";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { useHasLiquidGlass } from "../../components/ui/LiquidGlass";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import {
@@ -268,6 +269,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const projects = useProjects();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
+  // Over Android liquid glass only the pill floats: the conversation stays sharp around it.
+  const floatsOnGlass = useHasLiquidGlass();
   const navigation = useNavigation();
   const foregroundColor = useUniwindTheme()["--color-foreground"];
   const bodyText = useComposerTextRole();
@@ -763,7 +766,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
         backgroundColor:
-          Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
+          Platform.OS === "android" && !floatsOnGlass
+            ? themeColorWithAlpha(composerPanel, 1)
+            : undefined,
       }}
     >
       {/* Use a plain View: Reanimated Animated.View drops experimental_backgroundImage on Android. */}

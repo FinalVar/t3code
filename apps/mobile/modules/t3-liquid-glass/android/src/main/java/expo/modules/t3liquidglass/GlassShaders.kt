@@ -1,108 +1,150 @@
 /*
-   AGSL ported from Kyant0/AndroidLiquidGlass (backdrop 1.0.6), Copyright 2025 Kyant.
-   Licensed under the Apache License, Version 2.0; see LICENSE-AndroidLiquidGlass in this module.
-   Changed: rounded-rect only, one uniform radius picked from the centred coordinate.
+   The pane's optics follow shaders/liquid_glass.frag of prism_ui (github.com/chen08209/prism_ui),
+   FlClash's iOS 27 Liquid Glass, licensed GPL-3.0 (see LICENSE-prism_ui in this module): the
+   bevel's refraction, the parted colors, the sharp-and-hazed frost, the tint that thickens over
+   clashing content, and the rim's highlight and dark line. Changed: lengths in device pixels, a rounded rectangle instead of the
+   engine's superellipse, and the frost taken from two pre-blurred copies of the backdrop laid out
+   in one atlas (the sharp copy at uOrigin, the hazed one uHazeOffset below it) instead of a
+   per-pixel Vogel disc.
  */
 package expo.modules.t3liquidglass
 
 internal object GlassShaders {
-  private const val SDF = """
-float sdRoundedRect(float2 coord, float2 halfSize, float radius) {
-    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
-    float outside = length(max(cornerCoord, 0.0)) - radius;
-    float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0);
-    return outside + inside;
-}
-
-float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
-    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
-    if (cornerCoord.x >= 0.0 || cornerCoord.y >= 0.0) {
-        return sign(coord) * normalize(max(cornerCoord, 0.0));
-    } else {
-        float gradX = step(cornerCoord.y, cornerCoord.x);
-        return sign(coord) * float2(gradX, 1.0 - gradX);
-    }
-}
-
-float circleMap(float x) {
-    return 1.0 - sqrt(1.0 - x * x);
-}
-"""
-
-  /** Bends the backdrop inward near the edge, splitting it into seven bands for dispersion. */
-  const val REFRACTION = """
+  const val PANE = """
 uniform shader content;
-uniform float2 size;
-uniform float2 offset;
-uniform float radius;
-uniform float refractionHeight;
-uniform float refractionAmount;
-uniform float chromaticAberration;
-$SDF
-half4 main(float2 coord) {
-    float2 halfSize = size * 0.5;
-    float2 centeredCoord = (coord + offset) - halfSize;
-    float sd = sdRoundedRect(centeredCoord, halfSize, radius);
-    if (-sd >= refractionHeight) {
-        return content.eval(coord);
-    }
-    sd = min(sd, 0.0);
-    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
-    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius));
-    float2 refractedCoord = coord + d * grad;
-    if (chromaticAberration <= 0.0) {
-        return content.eval(refractedCoord);
-    }
-    float dispersionIntensity = chromaticAberration * ((centeredCoord.x * centeredCoord.y) / (halfSize.x * halfSize.y));
-    float2 dispersedCoord = d * grad * dispersionIntensity;
-    half4 color = half4(0.0);
-    half4 red = content.eval(refractedCoord + dispersedCoord);
-    color.r += red.r / 3.5;
-    color.a += red.a / 7.0;
-    half4 orange = content.eval(refractedCoord + dispersedCoord * (2.0 / 3.0));
-    color.r += orange.r / 3.5;
-    color.g += orange.g / 7.0;
-    color.a += orange.a / 7.0;
-    half4 yellow = content.eval(refractedCoord + dispersedCoord * (1.0 / 3.0));
-    color.r += yellow.r / 3.5;
-    color.g += yellow.g / 3.5;
-    color.a += yellow.a / 7.0;
-    half4 green = content.eval(refractedCoord);
-    color.g += green.g / 3.5;
-    color.a += green.a / 7.0;
-    half4 cyan = content.eval(refractedCoord - dispersedCoord * (1.0 / 3.0));
-    color.g += cyan.g / 3.5;
-    color.b += cyan.b / 3.0;
-    color.a += cyan.a / 7.0;
-    half4 blue = content.eval(refractedCoord - dispersedCoord * (2.0 / 3.0));
-    color.b += blue.b / 3.0;
-    color.a += blue.a / 7.0;
-    half4 purple = content.eval(refractedCoord - dispersedCoord);
-    color.r += purple.r / 7.0;
-    color.b += purple.b / 3.0;
-    color.a += purple.a / 7.0;
-    return color;
-}
-"""
+uniform float2 uOrigin;
+uniform float2 uHazeOffset;
+uniform float2 uSize;
+uniform float uRadius;
+// Bevel width, refraction depth.
+uniform float2 uOptics;
+// Saturation, brightness.
+uniform float2 uColor;
+// Straight alpha.
+uniform float4 uTint;
+uniform float uContrast;
+uniform float uHaze;
+// Strength, width, the share of the faint tail, focus (0: tab bar, 1: controls).
+uniform float4 uRim;
+uniform float uRimAdded;
+// Dark line along the top and bottom, and at the sides.
+uniform float2 uHairline;
+uniform float uDispersion;
+// How far apart the tint's taps sit, as the sharp copy's frost.
+uniform float uSpread;
+uniform float uPx;
 
-  /** Rim light: strongest where the edge faces the light angle and its opposite. */
-  const val HIGHLIGHT = """
-uniform float2 size;
-uniform float radius;
-layout(color) uniform half4 color;
-uniform float angle;
-uniform float falloff;
-$SDF
+const float3 kLuma = float3(0.2126, 0.7152, 0.0722);
+
+float boxDistance(float2 p, float2 halfSize, float radius) {
+  float2 q = abs(p) - halfSize + radius;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+float2 boxNormal(float2 p, float2 halfSize, float radius) {
+  float2 q = abs(p) - halfSize + radius;
+  float2 n = (q.x > 0.0 && q.y > 0.0)
+      ? normalize(q)
+      : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+  return n * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+}
+
+half4 sharpAt(float2 p) {
+  return content.eval(uOrigin + clamp(p, float2(0.0), uSize));
+}
+
+half4 hazeAt(float2 p) {
+  return content.eval(uOrigin + uHazeOffset + clamp(p, float2(0.0), uSize));
+}
+
+half4 behindAt(float2 p) {
+  if (uHaze > 0.0) {
+    return hazeAt(p);
+  }
+  float s = max(uSpread, uPx);
+  return 0.25 * (sharpAt(p + float2(s, s)) + sharpAt(p - float2(s, s))
+      + sharpAt(p + float2(s, -s)) + sharpAt(p + float2(-s, s)));
+}
+
 half4 main(float2 coord) {
-    float2 halfSize = size * 0.5;
-    float2 centeredCoord = coord - halfSize;
-    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
-    float2 normal = float2(cos(angle), sin(angle));
-    float d = dot(grad, normal);
-    float intensity = pow(abs(d), falloff);
-    return color * intensity;
+  float2 p = coord - uOrigin;
+  if (p.x < -1.0 || p.y < -1.0 || p.x > uSize.x + 1.0 || p.y > uSize.y + 1.0) {
+    return half4(0.0);
+  }
+  float2 halfSize = uSize * 0.5;
+  float halfMinor = min(halfSize.x, halfSize.y);
+  float2 centered = p - halfSize;
+  float radius = min(uRadius, halfMinor);
+  float inset = max(-boxDistance(centered, halfSize, radius), 0.0);
+  float2 normal = boxNormal(centered, halfSize, radius);
+
+  // A bevel of circular profile: flat where it meets the face and steepening toward the rim, which
+  // reads from so far inside that its outermost band shows the content squeezed and mirrored.
+  float bevel = max(min(uOptics.x, halfMinor * 0.5), 0.001);
+  float rise = 1.0 - clamp(inset / bevel, 0.0, 1.0);
+  float depth = min(uOptics.y, halfMinor) * (1.0 - sqrt(1.0 - rise * rise));
+  float2 shift = -normal * depth;
+
+  half4 base = sharpAt(p + shift);
+  float partReach = 10.0 * uPx;
+  if (uDispersion > 0.0 && inset < partReach) {
+    float partHold = 7.0 * uPx;
+    float2 part = normal.yx * 0.5 * uDispersion
+        * (0.6 + 0.4 * abs(normal.y) * max(1.0 - inset / partHold, 0.0))
+        * (1.0 - smoothstep(partHold, partReach, inset));
+    half4 red = sharpAt(p + shift + part);
+    half4 blue = sharpAt(p + shift - part);
+    base = half4(red.r, base.g, blue.b, max(base.a, max(red.a, blue.a)));
+  }
+  if (uHaze > 0.0) {
+    base = mix(base, hazeAt(p + shift), uHaze);
+  }
+  float alpha = base.a;
+  float3 color = float3(base.rgb) / max(alpha, 0.0001);
+  color = mix(float3(dot(color, kLuma)), color, uColor.x) * uColor.y;
+
+  // The tint thickens toward opaque over content much darker (or, negative, much lighter) than
+  // it, so what stands on the glass stays legible.
+  float clash = 0.0;
+  if (uContrast != 0.0) {
+    half4 behind = 0.2 * (behindAt(halfSize)
+        + behindAt(halfSize * float2(0.4, 0.6))
+        + behindAt(halfSize * float2(1.6, 0.6))
+        + behindAt(halfSize * float2(0.4, 1.4))
+        + behindAt(halfSize * float2(1.6, 1.4)));
+    float behindLuma = dot(float3(behind.rgb) / max(float(behind.a), 0.0001), kLuma);
+    clash = clamp(
+      (sign(uContrast) * (dot(uTint.rgb, kLuma) - behindLuma) - 0.3) / 0.5, 0.0, 1.0);
+  }
+  float cover = uTint.a + (1.0 - uTint.a) * clash * abs(uContrast);
+  float coverage = alpha * (1.0 - cover) + cover;
+  float3 glass = color * alpha * (1.0 - cover) + uTint.rgb * cover;
+
+  // The highlight just inside the line along the top and bottom, fading round the ends with the
+  // normal's upward part squared (the tab bar) or far faster (controls).
+  float line = 0.67 * uPx;
+  float within = max(inset - line, 0.0);
+  float rise2 = normal.y * normal.y;
+  float rise4 = rise2 * rise2;
+  float rise16 = rise4 * rise4 * rise4 * rise4;
+  float facing = mix(rise2, 0.5 * rise2 * abs(normal.y) * (1.0 + rise16), uRim.w);
+  float band = clamp(1.0 - within / max(uRim.y, 0.001), 0.0, 1.0);
+  float tail = clamp(1.0 - within / (4.5 * uPx), 0.0, 1.0);
+  float shine = min(uRim.x * facing * mix(band, tail, uRim.z), 1.0);
+  glass += (float3(coverage) - (1.0 - uRimAdded) * glass) * shine;
+
+  // iOS 27 outlines its glass with a dark line, darkest at the sides; it takes the outermost
+  // pixels, over the backdrop as it lies unbent.
+  float darken = mix(uHairline.x, uHairline.y, pow(abs(normal.x), 3.0));
+  float lineCover = clamp(line - inset + 0.5, 0.0, 1.0);
+  if (darken > 0.0 && lineCover > 0.0) {
+    half4 under = sharpAt(p);
+    float3 underRgb = float3(under.rgb);
+    float3 dark = max(underRgb - 0.298 * float(under.a), 0.22 * underRgb);
+    glass = mix(glass, mix(underRgb, dark, darken), lineCover);
+    coverage = mix(coverage, float(under.a), lineCover);
+  }
+  return half4(half3(min(glass, float3(coverage))), half(coverage));
 }
 """
 }

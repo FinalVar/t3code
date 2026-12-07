@@ -2,7 +2,14 @@ import type { SubagentPillSegment } from "@t3tools/client-runtime/state/thread-s
 import { GlassContainer, GlassView } from "expo-glass-effect";
 import { useGT, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -20,6 +27,8 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ControlPill } from "../../components/ui/ControlPill";
+import { GlassPress, LiquidGlass, useHasLiquidGlass } from "../../components/ui/LiquidGlass";
+import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { BrowserPreviewButton } from "../browser/browser-preview-button";
 import { DevicePreviewButton } from "../devices/device-preview-button";
@@ -27,7 +36,8 @@ import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-wor
 import { ShimmeringWorkContent } from "./thread-work-log";
 
 const CONTROL_HEIGHT = 38.5;
-const CONTROL_GAP = 8;
+// Android's glass swells under a finger, so it keeps clear of the composer's glass.
+const CONTROL_GAP = Platform.OS === "android" ? 14 : 8;
 const COMPOSER_CAPSULE_INSET = 6;
 const GLASS_MERGE_SPACING = 12;
 const CONTROL_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
@@ -83,6 +93,9 @@ export function FloatingWorkingControl(props: {
   const extensionStatus = props.extensionStatus ?? null;
   const extensionOnly = props.status?.kind === "extension";
   const useGlass = NATIVE_LIQUID_GLASS_SUPPORTED && !extensionOnly;
+  // Android draws its own liquid glass where the screen marked its backdrop.
+  const hasLiquidGlass = useHasLiquidGlass();
+  const androidGlass = Platform.OS === "android" && hasLiquidGlass;
   const actions: ReadonlyArray<FloatingStatusAction> =
     props.status?.kind === "goal"
       ? props.status.actions
@@ -354,9 +367,16 @@ export function FloatingWorkingControl(props: {
         <View pointerEvents="box-none" className="flex-row items-center gap-4">
           <Animated.View
             pointerEvents={capsuleInteractive ? "box-none" : "none"}
-            className="h-11 items-center justify-center overflow-hidden rounded-full border border-border bg-glass-fallback shadow-md shadow-black/10"
+            className={
+              androidGlass
+                ? "h-11 items-center justify-center overflow-hidden rounded-full"
+                : "h-11 items-center justify-center overflow-hidden rounded-full border border-border bg-glass-fallback shadow-md shadow-black/10"
+            }
             style={capsuleStyle}
           >
+            {androidGlass ? (
+              <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
+            ) : null}
             {capsuleContent}
           </Animated.View>
 
@@ -366,13 +386,20 @@ export function FloatingWorkingControl(props: {
             importantForAccessibility={props.showScrollToEnd ? "auto" : "no-hide-descendants"}
             style={[arrowTransformStyle, arrowContentStyle]}
           >
-            <ControlPill
-              accessibilityLabel={gt`Scroll to end`}
-              className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
-              disabled={!props.showScrollToEnd}
-              icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
-              onPress={props.onScrollToEnd}
-            />
+            {androidGlass ? (
+              <GlassScrollToEndButton
+                disabled={!props.showScrollToEnd}
+                onPress={props.onScrollToEnd}
+              />
+            ) : (
+              <ControlPill
+                accessibilityLabel={gt`Scroll to end`}
+                className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
+                disabled={!props.showScrollToEnd}
+                icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
+                onPress={props.onScrollToEnd}
+              />
+            )}
           </Animated.View>
         </View>
       ) : NATIVE_LIQUID_GLASS_SUPPORTED ? (
@@ -384,6 +411,8 @@ export function FloatingWorkingControl(props: {
         >
           <ScrollToEndButton onPress={props.onScrollToEnd} />
         </UniwindGlassView>
+      ) : androidGlass ? (
+        <GlassScrollToEndButton onPress={props.onScrollToEnd} />
       ) : (
         <ControlPill
           accessibilityLabel={gt`Scroll to end`}
@@ -557,6 +586,43 @@ function StatusLabelRow(props: {
         </View>
       )}
     </Animated.View>
+  );
+}
+
+/** Android: a round button of liquid glass that swells and lights under a finger. */
+function GlassScrollToEndButton(props: {
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { smallIconSize } = useAndroidControlSizing();
+  return (
+    <GlassPress
+      enabled={!props.disabled}
+      style={{
+        width: CONTROL_HEIGHT,
+        height: CONTROL_HEIGHT,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
+      <Pressable
+        accessibilityLabel={gt`Scroll to end`}
+        accessibilityRole="button"
+        disabled={props.disabled}
+        hitSlop={6}
+        onPress={props.onPress}
+        className="h-11 w-11 items-center justify-center"
+      >
+        <SymbolView
+          name="chevron.down"
+          size={smallIconSize}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+        />
+      </Pressable>
+    </GlassPress>
   );
 }
 

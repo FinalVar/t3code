@@ -213,6 +213,7 @@ export function ComposerSurface(props: {
         fallbackColor={colors["--color-composer-surface"]}
         fallbackClassName="border border-composer-border"
         glassEffectStyle="regular"
+        glassVariant="pill"
         pointerEvents="none"
         tintColor="transparent"
         cornerRadius={targetBorderRadius}

@@ -21,8 +21,6 @@ import { OverlayPortal } from "./OverlayPortal";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { MenuPopup } from "./MenuPopup";
 import { LiquidGlass, OverlayGlassScope, useOverlayGlassScope } from "./LiquidGlass";
-import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import { themeColorWithAlpha } from "../../lib/mobileTheme";
 
 const SCREEN_MARGIN = 12;
 const ANCHOR_GAP = 6;
@@ -171,11 +169,6 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
   const keyboardHeight = useKeyboardState((state) => state.height);
   const glassScope = useOverlayGlassScope();
-  const { themeVariables, themeAppearance } = useAppearancePreferences();
-  const menuSurface = themeColorWithAlpha(
-    themeVariables["--color-card-alt"],
-    themeAppearance === "dark" ? 0.72 : 0.68,
-  );
   const close = () => {
     setAnchor(null);
     setPath([]);
@@ -321,10 +314,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
                     pointerEvents="none"
                     style={StyleSheet.absoluteFill}
                     cornerRadius={MENU_RADIUS}
-                    blurRadius={18}
-                    lensHeight={12}
-                    lensAmount={18}
-                    surfaceColor={menuSurface}
+                    variant="menu"
                     shadowOpacity={0.16}
                   />
                   <View className="overflow-hidden" style={{ borderRadius: MENU_RADIUS }}>

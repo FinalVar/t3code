@@ -16,17 +16,19 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import {
   AndroidHeaderIconButton,
+  FloatingBarRow,
   FloatingBarTitle,
   FloatingBarTitleText,
-  FLOATING_EDGE_GAP,
   HeaderButtonGroup,
+  TOP_APP_BAR_ROW_HEIGHT,
 } from "./AndroidScreenHeader.android";
 import { AppText } from "./AppText";
 import { FloatingBarContext } from "./FloatingBar";
-import { LiquidGlass, LiquidGlassScope, LiquidGlassTarget } from "./LiquidGlass";
+import { LiquidGlassScope, LiquidGlassTarget } from "./LiquidGlass";
 import { NativeAppBar } from "./NativeAppBar.android";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
+import { useAndroidControlSizing } from "./useAndroidControlSizing";
 
 const SEARCH_ICON = require("../../../assets/icons/search.xml");
 const FILTER_ICON = require("../../../assets/icons/filter.xml");
@@ -35,7 +37,6 @@ const COMPOSE_ICON = require("../../../assets/icons/compose.xml");
 // Material TopAppBar: 48dp icon buttons, the last one 4dp from the end.
 const ACTION_SIZE = 48;
 const ACTION_END_INSET = 4;
-const TOP_APP_BAR_ROW_HEIGHT = 64;
 
 export interface WorkspaceAppBarProps {
   readonly title: string;
@@ -163,8 +164,8 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const tint = colors["--color-header-foreground"];
   const { height, paddingTop, paddingBottom } = useToolbarLayout();
   const floating = use(FloatingBarContext);
-  // Floating, the actions sit in one glass capsule 16 dp from the edge, as iOS sets them.
-  const actionsEndInset = ACTION_END_INSET + (floating ? FLOATING_EDGE_GAP : 0);
+  const { buttonSize } = useAndroidControlSizing();
+  const actionsEndInset = ACTION_END_INSET;
   // Material 3 lays the bar's row out at most 64 dp tall from its top, so a taller bar (large
   // font scales) keeps its actions there rather than centered.
   const actionsTop = (Math.min(height, TOP_APP_BAR_ROW_HEIGHT) - ACTION_SIZE) / 2;
@@ -174,7 +175,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
       onPressAction={({ nativeEvent }) => filter.onSelect(nativeEvent.event)}
     >
       {(open) =>
-        searching ? (
+        searching || floating ? (
           <AndroidHeaderIconButton
             accessibilityLabel={filter.accessibilityLabel}
             icon={
@@ -197,6 +198,46 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
       }
     </AndroidAnchoredMenu>
   ) : null;
+  if (floating && !searching) {
+    // Laid out by React Native alone, as AndroidScreenHeader floats its bar: the title capsule
+    // measures its own text, and the glass may swell past where a Compose slot would clip it. The
+    // three buttons always hold their places, so a tab switch only changes what they show.
+    return (
+      <View pointerEvents="box-none" style={{ paddingTop, paddingBottom }}>
+        <FloatingBarRow
+          height={height}
+          title={
+            <FloatingBarTitle interactive={props.titleContent !== undefined}>
+              {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
+            </FloatingBarTitle>
+          }
+          trailing={
+            <HeaderButtonGroup floating edge="end">
+              {search ? (
+                <AndroidHeaderIconButton
+                  accessibilityLabel={search.accessibilityLabel}
+                  icon="magnifyingglass"
+                  onPress={search.onOpen}
+                />
+              ) : (
+                <View style={{ width: buttonSize, height: buttonSize }} />
+              )}
+              {filterMenu ?? <View style={{ width: buttonSize, height: buttonSize }} />}
+              {compose ? (
+                <AndroidHeaderIconButton
+                  accessibilityLabel={compose.accessibilityLabel}
+                  icon="square.and.pencil"
+                  onPress={compose.onPress}
+                />
+              ) : (
+                <View style={{ width: buttonSize, height: buttonSize }} />
+              )}
+            </HeaderButtonGroup>
+          }
+        />
+      </View>
+    );
+  }
   return (
     <View className={floating ? undefined : "bg-header"} style={{ paddingTop, paddingBottom }}>
       {searching ? (
@@ -220,20 +261,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
         </View>
       ) : (
         <View>
-          {floating ? (
-            <LiquidGlass
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: actionsEndInset,
-                top: actionsTop,
-                width: ACTION_SIZE * 3,
-                height: ACTION_SIZE,
-              }}
-            />
-          ) : null}
           <NativeAppBar
-            transparent={floating}
             title={
               <RNHostView matchContents={{ vertical: true }}>
                 <View
@@ -241,20 +269,10 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                   className="justify-center"
                   style={{ height: ACTION_SIZE }}
                 >
-                  {floating ? (
-                    <FloatingBarTitle>
-                      {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
-                    </FloatingBarTitle>
-                  ) : (
-                    (props.titleContent ?? (
-                      <AppText
-                        textRole="title"
-                        numberOfLines={1}
-                        className="text-header-foreground"
-                      >
-                        {props.title}
-                      </AppText>
-                    ))
+                  {props.titleContent ?? (
+                    <AppText textRole="title" numberOfLines={1} className="text-header-foreground">
+                      {props.title}
+                    </AppText>
                   )}
                 </View>
               </RNHostView>
@@ -294,7 +312,6 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                 >
                   <Icon source={COMPOSE_ICON} size={24} tint={compose ? tint : "transparent"} />
                 </IconButton>
-                {floating ? <Box modifiers={[size(FLOATING_EDGE_GAP, ACTION_SIZE)]} /> : null}
               </>
             }
           />

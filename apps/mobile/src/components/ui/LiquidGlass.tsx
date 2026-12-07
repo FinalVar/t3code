@@ -1,7 +1,7 @@
 import { createContext, use, type ReactNode } from "react";
 import { View, type ViewProps } from "react-native";
 
-import type { LiquidGlassProps } from "./LiquidGlass.types";
+import type { GlassPressProps, LiquidGlassProps } from "./LiquidGlass.types";
 
 const UnsupportedGlassContext = createContext(false);
 const UnsupportedOverlayScopeContext = createContext<object | null>(null);
@@ -18,6 +18,10 @@ export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactN
 
 export function LiquidGlass({ fallbackColor, ...props }: LiquidGlassProps) {
   return <View {...props} style={[{ backgroundColor: fallbackColor }, props.style]} />;
+}
+
+export function GlassPress({ enabled: _enabled, ...props }: GlassPressProps) {
+  return <View {...props} />;
 }
 
 export function useOverlayGlassScope(): object | null {

@@ -1,3 +1,4 @@
+import { Hct } from "@material/material-color-utilities";
 import { requireNativeView } from "expo";
 import { createContext, use, useState, type ReactNode } from "react";
 import {
@@ -9,20 +10,29 @@ import {
 } from "react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import { themeColorWithAlpha } from "../../lib/mobileTheme";
-import type { LiquidGlassProps } from "./LiquidGlass.types";
+import type { GlassPressProps, LiquidGlassProps, LiquidGlassVariant } from "./LiquidGlass.types";
 
 interface NativeGlassProps extends ViewProps {
   readonly targetTag: number | null;
   readonly cornerRadius: number;
-  readonly blurRadius: number;
-  readonly lensHeight: number;
-  readonly lensAmount: number;
-  readonly dispersion: boolean;
+  readonly tint: number | null;
+  readonly contrast: number;
+  readonly blur: number;
+  readonly haze: number;
+  readonly hazeBlur: number;
+  readonly refraction: number;
+  readonly bevel: number;
   readonly saturation: number;
-  readonly surfaceColor: number | null;
+  readonly brightness: number;
+  readonly rim: number;
+  readonly rimWidth: number;
+  readonly rimTail: number;
+  readonly rimFocus: number;
+  readonly rimAdded: number;
+  readonly hairline: number;
+  readonly hairlineSide: number;
+  readonly dispersion: number;
   readonly fallbackColor: number | null;
-  readonly highlight: number;
   readonly shadowOpacity: number;
 }
 
@@ -30,6 +40,9 @@ const NativeGlassTarget = requireNativeView<
   ViewProps & { ref?: (view: ViewInstance | null) => (() => void) | undefined }
 >("T3GlassTarget");
 const NativeGlass = requireNativeView<NativeGlassProps>("T3Glass");
+const NativeGlassPress = requireNativeView<ViewProps & { readonly enabled: boolean }>(
+  "T3GlassPress",
+);
 
 interface GlassScope {
   readonly tag: number | null;
@@ -93,43 +106,149 @@ function colorNumber(value: string | undefined) {
   return typeof color === "number" ? color : null;
 }
 
+function withAlpha(argb: number, alpha: number) {
+  return (Math.round(alpha * 255) << 24) | (argb & 0xffffff) | 0;
+}
+
+// FlClash's dark glass: the card color seven tones lighter, as iOS lifts a dark page into a grey
+// haze (prism_ui `_darkGlassTint`).
+const darkTints = new Map<string, number>();
+function darkGlassTint(card: string) {
+  const cached = darkTints.get(card);
+  if (cached !== undefined) return cached;
+  const argb = colorNumber(card) ?? 0xff202124;
+  const hct = Hct.fromInt((argb | 0xff000000) >>> 0);
+  const tint = Hct.from(hct.hue, hct.chroma, Math.min(100, hct.tone + 7)).toInt() & 0xffffff;
+  if (darkTints.size > 8) darkTints.clear();
+  darkTints.set(card, tint);
+  return tint;
+}
+
+type GlassLook = Omit<
+  NativeGlassProps,
+  keyof ViewProps | "targetTag" | "cornerRadius" | "fallbackColor" | "shadowOpacity"
+>;
+
+const CONTROL_RIM = { rim: 0.28, rimWidth: 1.2, rimTail: 0.17, rimFocus: 1, rimAdded: 0.38 };
+const FLAT = {
+  contrast: 0,
+  blur: 2.5,
+  haze: 0,
+  hazeBlur: 0,
+  refraction: 60,
+  bevel: 20,
+  saturation: 1.5,
+  brightness: 1,
+  rim: 0.6,
+  rimWidth: 1.3,
+  rimTail: 0,
+  rimFocus: 0,
+  rimAdded: 0,
+  hairline: 0,
+  hairlineSide: 0,
+  dispersion: 0,
+};
+
+/** prism_ui's `LiquidGlassStyle.regular`, `.pill` and `.menu`, fitted to iOS 27. */
+function glassLook(variant: LiquidGlassVariant, dark: boolean, card: string): GlassLook {
+  const darkTint = dark ? darkGlassTint(card) : 0;
+  switch (variant) {
+    case "pill":
+      return dark
+        ? {
+            ...FLAT,
+            tint: withAlpha(darkTint, 0.48),
+            contrast: -0.4,
+            blur: 0,
+            haze: 0.72,
+            hazeBlur: 15.6,
+            saturation: 1.925,
+            rim: 0.35,
+          }
+        : {
+            ...FLAT,
+            tint: withAlpha(0xf4f4f4, 0.576),
+            contrast: 0.4,
+            blur: 0,
+            haze: 0.72,
+            hazeBlur: 15.6,
+            saturation: 2.1,
+            hairline: 0.35,
+            hairlineSide: 0.35,
+          };
+    case "menu":
+      return dark
+        ? {
+            ...FLAT,
+            ...CONTROL_RIM,
+            tint: withAlpha(darkTint, 0.63),
+            contrast: -0.53,
+            blur: 12,
+            saturation: 1.75,
+            brightness: 1.8,
+            hairlineSide: 0.75,
+          }
+        : {
+            ...FLAT,
+            ...CONTROL_RIM,
+            tint: withAlpha(0xfdfdfd, 0.55),
+            blur: 12,
+            saturation: 2,
+            brightness: 1.1,
+            hairline: 0.25,
+            hairlineSide: 0.75,
+          };
+    case "regular":
+      return dark
+        ? {
+            ...FLAT,
+            ...CONTROL_RIM,
+            tint: withAlpha(darkTint, 0.62),
+            contrast: -0.4,
+            saturation: 2.84,
+            hairlineSide: 0.75,
+          }
+        : {
+            ...FLAT,
+            ...CONTROL_RIM,
+            tint: withAlpha(0xfdfdfd, 0.541),
+            contrast: 0.4,
+            saturation: 2.08,
+            hairline: 0.25,
+            hairlineSide: 0.75,
+          };
+  }
+}
+
 export function LiquidGlass({
   cornerRadius = -1,
-  blurRadius = 10,
-  lensHeight = 16,
-  lensAmount = 26,
-  dispersion = true,
-  saturation,
-  surfaceColor,
+  variant = "regular",
   fallbackColor,
-  highlight = 0.5,
   shadowOpacity = 0,
   ...props
 }: LiquidGlassProps) {
   const scope = use(GlassScopeContext);
   const { themeVariables, themeAppearance } = useAppearancePreferences();
-  // iOS 27's bar glass, as FlClash measured it: a white wash at about half opacity and saturation
-  // near 2 in light; a denser wash and less saturation in dark.
-  const dark = themeAppearance === "dark";
+  const look = glassLook(variant, themeAppearance === "dark", themeVariables["--color-card"]);
   return (
     <NativeGlass
       {...props}
+      {...look}
       collapsable={false}
       targetTag={scope?.tag ?? null}
       cornerRadius={cornerRadius}
-      blurRadius={blurRadius}
-      lensHeight={lensHeight}
-      lensAmount={lensAmount}
-      dispersion={dispersion}
-      saturation={saturation ?? (dark ? 1.6 : 1.9)}
-      surfaceColor={colorNumber(
-        surfaceColor ?? themeColorWithAlpha(themeVariables["--color-screen"], dark ? 0.6 : 0.5),
-      )}
       fallbackColor={colorNumber(fallbackColor ?? themeVariables["--color-glass-fallback"])}
-      highlight={highlight}
       shadowOpacity={shadowOpacity}
     />
   );
+}
+
+/**
+ * Swells and stretches what it wraps under a finger and lights the glass inside it from there, as
+ * FlClash's ElasticPress does. It only watches touches, so buttons inside still get them.
+ */
+export function GlassPress({ enabled = true, ...props }: GlassPressProps) {
+  return <NativeGlassPress {...props} collapsable={false} enabled={enabled} />;
 }
 
 export function useHasLiquidGlass() {
