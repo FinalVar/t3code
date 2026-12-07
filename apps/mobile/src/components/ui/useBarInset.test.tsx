@@ -2,7 +2,13 @@ import { act, createContext } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+// The react project compiles Platform.OS to its target; T3_MOBILE_TEST_PLATFORM=android runs the
+// Android cases.
+const android = process.env.T3_MOBILE_TEST_PLATFORM === "android";
+
+vi.mock("react-native", () => ({
+  Platform: { OS: process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios" },
+}));
 vi.mock("@react-navigation/elements", () => ({ HeaderHeightContext: createContext(undefined) }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
@@ -54,11 +60,17 @@ function render(floating: boolean) {
   return container.textContent;
 }
 
-it("keeps Android content below an in-flow bar", () => {
+it.runIf(!android)("leaves the iOS bar overlap as it was, floating or not", () => {
+  // The status bar and the 44 pt bar the content always runs under on iOS.
+  expect(render(false)).toBe("68 24");
+  expect(render(true)).toBe("68 24");
+});
+
+it.runIf(android)("keeps Android content below an in-flow bar", () => {
   expect(render(false)).toBe("0 0");
 });
 
-it("insets Android content by the whole bar when the bar floats over it", () => {
+it.runIf(android)("insets Android content by the whole bar when the bar floats over it", () => {
   // Status bar padding, bar height and bottom padding: the bar's full overlap.
   expect(render(true)).toBe("87 87");
 });
