@@ -138,13 +138,27 @@ export function getThreadSortTimestamp(
   return getLatestUserMessageTimestamp(thread);
 }
 
-function activeThreadAnchorTimestampMs(thread: {
+export interface ThreadActivityInput {
   readonly createdAt: string;
   readonly unsettledAt?: string | null | undefined;
-}): number {
+  readonly latestUserAuthoredMessageAt?: string | null | undefined;
+  readonly latestRun?:
+    | {
+        readonly requestedAt?: string | null | undefined;
+        readonly completedAt?: string | null | undefined;
+      }
+    | null
+    | undefined;
+}
+
+/** When a thread last moved: created, reopened, the user sent, or the agent replied. */
+export function threadLatestActivityMs(thread: ThreadActivityInput): number {
   return Math.max(
     toSortableTimestamp(thread.createdAt) ?? 0,
     toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestUserAuthoredMessageAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
   );
 }
 
@@ -260,18 +274,15 @@ const IMPLIED_KEY_MAX_MS = 26 ** IMPLIED_KEY_WIDTH - 1;
 
 /**
  * Sort key for the Active section. A thread nobody arranged takes an implied key from its
- * anchor time, newest first, in a tier ahead of every arranged key. A move then only writes
- * the moved thread, even beside threads whose server is offline.
+ * latest activity (the newest send or reply), newest first, in a tier ahead of every arranged
+ * key. A move then only writes the moved thread, even beside threads whose server is offline.
  */
-export function activeThreadSortKey(thread: {
-  readonly createdAt: string;
-  readonly unsettledAt?: string | null | undefined;
-  readonly activeOrderKey?: string | null | undefined;
-}): string {
+export function activeThreadSortKey(
+  thread: ThreadActivityInput & { readonly activeOrderKey?: string | null | undefined },
+): string {
   if (thread.activeOrderKey != null) return thread.activeOrderKey;
   let value =
-    IMPLIED_KEY_MAX_MS -
-    Math.min(Math.max(activeThreadAnchorTimestampMs(thread), 0), IMPLIED_KEY_MAX_MS);
+    IMPLIED_KEY_MAX_MS - Math.min(Math.max(threadLatestActivityMs(thread), 0), IMPLIED_KEY_MAX_MS);
   let digits = "";
   for (let index = 0; index < IMPLIED_KEY_WIDTH; index += 1) {
     digits = String.fromCharCode(97 + (value % 26)) + digits;
@@ -282,10 +293,8 @@ export function activeThreadSortKey(thread: {
 }
 
 export function sortActiveThreadsByOrderKey<
-  T extends {
+  T extends ThreadActivityInput & {
     readonly id: string;
-    readonly createdAt: string;
-    readonly unsettledAt?: string | null | undefined;
     readonly activeOrderKey?: string | null | undefined;
     readonly environmentId?: string | undefined;
   },

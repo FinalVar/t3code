@@ -16,7 +16,11 @@ import {
   pickableProjectGroups,
   resolveScratchProjectScopeKey,
 } from "./projectGrouping.ts";
-import { getThreadSortTimestamp, toSortableTimestamp } from "./threadSort.ts";
+import {
+  getThreadSortTimestamp,
+  threadLatestActivityMs,
+  toSortableTimestamp,
+} from "./threadSort.ts";
 
 /** The project choices of a mobile thread list's filter: one per project group. */
 export type HomeProjectSortOrder = Exclude<SidebarProjectSortOrder, "manual">;
@@ -160,7 +164,9 @@ export function sortHomeProjectScopes(input: {
     if (thread.archivedAt !== null) continue;
     recordActivity(
       scopeKeyByProjectRef.get(projectKey(thread.environmentId, thread.projectId)),
-      getThreadSortTimestamp(thread, input.projectSortOrder),
+      input.projectSortOrder === "created_at"
+        ? getThreadSortTimestamp(thread, "created_at")
+        : Math.max(getThreadSortTimestamp(thread, "updated_at"), threadLatestActivityMs(thread)),
     );
   }
   for (const pendingTask of input.pendingTasks) {

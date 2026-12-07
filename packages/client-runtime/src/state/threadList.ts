@@ -187,7 +187,7 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   /** Settled threads with queued offline outbox messages stay out of Settled. */
   readonly queuedThreadKeys?: ReadonlySet<string> | undefined;
   readonly workingShelfEnabled?: boolean | undefined;
-  /** Boring mode: sort active threads by user's latest message instead of order key. */
+  /** Boring mode: sort active threads by latest activity (send or reply) instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
@@ -262,7 +262,7 @@ export function partitionThreadList<T extends PartitionableThread>(
 
   const pinnedThreads = sortPinnedThreadsByOrderKey(pinned);
   const activeThreads = input.sortActiveBySend
-    ? sortWorkingThreadsBySend(active)
+    ? sortInboxThreadsByReturn(active)
     : workingShelfEnabled
       ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
       : sortActiveThreadsByOrderKey(active);
