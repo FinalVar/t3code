@@ -13,19 +13,16 @@ import { useScaledTextRole } from "../../features/settings/appearance/useScaledT
 import { useToolbarLayout } from "./useToolbarLayout";
 import { useControlTheme } from "./useControlTheme";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
-import { FloatingBarCanvasContext, FloatingBarContext } from "./FloatingBar";
+import { FloatingBarContext } from "./FloatingBar";
 import { LiquidGlass } from "./LiquidGlass";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
-import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import { themeColorWithAlpha } from "../../lib/mobileTheme";
+import { AppText } from "./AppText";
 
 // iOS 27 keeps a bar button's glass 16 pt from the screen edge; the Compose bar already insets
 // its slots by 4 dp.
 export const FLOATING_EDGE_GAP = 12;
-// How far past the frosted band its fade reaches, so content softens before the band's edge.
-const FLOATING_FADE_OVERHANG = 24;
-// iOS 27's scroll edge: the page color over blurred content, about 85% to 15%.
-const FLOATING_BAND_ALPHA = 0.8;
+// Room either side of the title inside its capsule.
+const FLOATING_TITLE_PADDING = 16;
 
 /**
  * A row of bar buttons. On a floating bar they share one capsule of liquid glass (a lone button
@@ -68,36 +65,31 @@ export function HeaderButtonGroup(props: {
 }
 
 /**
- * iOS's scroll edge behind a floating bar: frosted glass without lens or rim under the status bar
- * and the title, then a short fade so the band has no hard edge.
+ * A floating bar has no band behind it, so the page stays sharp around its glass. The title rides
+ * its own capsule of glass instead, as iOS sets a name in Messages, and hugs its text.
  */
-export function FloatingBarBackdrop(props: { readonly canvas: string }) {
-  const tint = themeColorWithAlpha(props.canvas, FLOATING_BAND_ALPHA);
+export function FloatingBarTitle(props: { readonly children: ReactNode }) {
+  const { buttonSize } = useAndroidControlSizing();
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <LiquidGlass
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-        cornerRadius={0}
-        blurRadius={14}
-        lensHeight={0}
-        dispersion={false}
-        saturation={1.2}
-        surfaceColor={tint}
-        fallbackColor={props.canvas}
-        highlight={0}
-      />
+    <View collapsable={false} className="flex-row">
       <View
-        style={{
-          position: "absolute",
-          top: "100%",
-          left: 0,
-          right: 0,
-          height: FLOATING_FADE_OVERHANG,
-          experimental_backgroundImage: `linear-gradient(to bottom, ${tint} 0%, ${themeColorWithAlpha(props.canvas, 0)} 100%)`,
-        }}
-      />
+        collapsable={false}
+        className="shrink justify-center"
+        style={{ height: buttonSize, paddingHorizontal: FLOATING_TITLE_PADDING }}
+      >
+        <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} />
+        {props.children}
+      </View>
     </View>
+  );
+}
+
+/** The bar's own title on a floating bar: one smaller line, no subtitle. */
+export function FloatingBarTitleText(props: { readonly title: string }) {
+  return (
+    <AppText textRole="body" numberOfLines={1} className="font-t3-bold text-header-foreground">
+      {props.title}
+    </AppText>
   );
 }
 
@@ -142,8 +134,6 @@ export function AndroidScreenHeader(props: {
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
   const floating = use(FloatingBarContext) && !props.embedded && !inFormSheet;
-  const canvas = use(FloatingBarCanvasContext);
-  const { themeVariables } = useAppearancePreferences();
   const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
   const [headerWidth, setHeaderWidth] = useState(0);
   const { visibleActions, overflowActions } = splitAndroidHeaderActions(
@@ -161,7 +151,6 @@ export function AndroidScreenHeader(props: {
         borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
       }}
     >
-      {floating ? <FloatingBarBackdrop canvas={themeVariables[canvas] ?? "#ffffff"} /> : null}
       {inFormSheet ? (
         <View
           pointerEvents="none"
@@ -187,7 +176,15 @@ export function AndroidScreenHeader(props: {
           ) : undefined
         }
         title={
-          props.titleContent ? (
+          floating ? (
+            <RNHostView matchContents={{ vertical: true }}>
+              <View collapsable={false}>
+                <FloatingBarTitle>
+                  {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
+                </FloatingBarTitle>
+              </View>
+            </RNHostView>
+          ) : props.titleContent ? (
             <RNHostView matchContents={{ vertical: true }}>
               <View collapsable={false}>{props.titleContent}</View>
             </RNHostView>

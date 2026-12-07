@@ -14,7 +14,7 @@ import {
   ScreenScrollViewSurface,
   ScreenScrollViewTopInset,
 } from "../../../components/ui/ScreenScrollView";
-import { FloatingBarCanvasContext, FloatingBarContext } from "../../../components/ui/FloatingBar";
+import { FloatingBarContext } from "../../../components/ui/FloatingBar";
 import { LiquidGlassScope, LiquidGlassTarget } from "../../../components/ui/LiquidGlass";
 import { RoutedFormSheetContext } from "../../../components/ui/RoutedFormSheetContext";
 import { useBarInset } from "../../../components/ui/useBarInset";
@@ -22,7 +22,7 @@ import { useAdaptiveWorkspaceLayout } from "../../layout/adaptive-workspace-cont
 
 export { SettingsScreenContent };
 
-// Keeps the first section clear of the bar's fade while the page rests at the top.
+// Keeps the first section clear of the bar's glass while the page rests at the top.
 const FLOATING_BAR_CONTENT_GAP = 12;
 
 /**
@@ -97,16 +97,12 @@ export function SettingsScreen(
     <View collapsable={false} className={`flex-1 ${surfaceClassName}`}>
       <LiquidGlassScope>
         <FloatingBarContext value>
-          <FloatingBarCanvasContext
-            value={surfaceClassName === "bg-screen" ? "--color-screen" : "--color-sheet-solid"}
-          >
-            <ScreenScrollViewTopInset value={barOverlap}>
-              <LiquidGlassTarget style={{ flex: 1 }}>{body}</LiquidGlassTarget>
-            </ScreenScrollViewTopInset>
-            <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
-              {bar}
-            </View>
-          </FloatingBarCanvasContext>
+          <ScreenScrollViewTopInset value={barOverlap}>
+            <LiquidGlassTarget style={{ flex: 1 }}>{body}</LiquidGlassTarget>
+          </ScreenScrollViewTopInset>
+          <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
+            {bar}
+          </View>
         </FloatingBarContext>
       </LiquidGlassScope>
     </View>

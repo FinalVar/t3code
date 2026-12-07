@@ -12,12 +12,12 @@ import {
 } from "react";
 import { Pressable, View } from "react-native";
 
-import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import {
   AndroidHeaderIconButton,
-  FloatingBarBackdrop,
+  FloatingBarTitle,
+  FloatingBarTitleText,
   FLOATING_EDGE_GAP,
   HeaderButtonGroup,
 } from "./AndroidScreenHeader.android";
@@ -163,7 +163,6 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const tint = colors["--color-header-foreground"];
   const { height, paddingTop, paddingBottom } = useToolbarLayout();
   const floating = use(FloatingBarContext);
-  const { themeVariables } = useAppearancePreferences();
   // Floating, the actions sit in one glass capsule 16 dp from the edge, as iOS sets them.
   const actionsEndInset = ACTION_END_INSET + (floating ? FLOATING_EDGE_GAP : 0);
   // Material 3 lays the bar's row out at most 64 dp tall from its top, so a taller bar (large
@@ -200,9 +199,6 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   ) : null;
   return (
     <View className={floating ? undefined : "bg-header"} style={{ paddingTop, paddingBottom }}>
-      {floating ? (
-        <FloatingBarBackdrop canvas={themeVariables["--color-screen"] ?? "#ffffff"} />
-      ) : null}
       {searching ? (
         <View
           className="flex-row items-center gap-1"
@@ -245,10 +241,20 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                   className="justify-center"
                   style={{ height: ACTION_SIZE }}
                 >
-                  {props.titleContent ?? (
-                    <AppText textRole="title" numberOfLines={1} className="text-header-foreground">
-                      {props.title}
-                    </AppText>
+                  {floating ? (
+                    <FloatingBarTitle>
+                      {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
+                    </FloatingBarTitle>
+                  ) : (
+                    (props.titleContent ?? (
+                      <AppText
+                        textRole="title"
+                        numberOfLines={1}
+                        className="text-header-foreground"
+                      >
+                        {props.title}
+                      </AppText>
+                    ))
                   )}
                 </View>
               </RNHostView>

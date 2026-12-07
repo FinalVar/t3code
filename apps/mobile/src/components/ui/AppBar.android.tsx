@@ -13,10 +13,9 @@ import { useAppearancePreferences } from "../../features/settings/appearance/App
 import {
   AndroidHeaderIconButton,
   AndroidScreenHeader,
-  FloatingBarBackdrop,
   HeaderButtonGroup,
 } from "./AndroidScreenHeader.android";
-import { FloatingBarCanvasContext, FloatingBarContext } from "./FloatingBar";
+import { FloatingBarContext } from "./FloatingBar";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
 import { Button } from "./Button";
@@ -89,7 +88,6 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const inFormSheet = use(RoutedFormSheetContext);
   const { height, paddingTop, paddingBottom } = useToolbarLayout(props.sheet || inFormSheet);
   const floating = use(FloatingBarContext) && !props.sheet && !inFormSheet;
-  const canvas = use(FloatingBarCanvasContext);
   const { themeVariables } = useAppearancePreferences();
   const inWorkspace = useHasWorkspaceAppBar();
   const sidebarToggle = useSidebarToggle();
@@ -299,7 +297,6 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
           }}
         >
-          {floating ? <FloatingBarBackdrop canvas={themeVariables[canvas] ?? "#ffffff"} /> : null}
           <View className="flex-row items-center gap-1" style={{ height }}>
             {searchLeading ? (
               <HeaderButtonGroup floating={floating} edge="start">
