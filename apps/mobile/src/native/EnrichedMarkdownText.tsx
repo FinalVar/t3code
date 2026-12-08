@@ -488,7 +488,6 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           linkRecognition={linkRecognition}
           containerStyle={{ flexShrink: 1, minWidth: 0 }}
           flavor="github"
-          allowTrailingMargin={Platform.OS === "android"}
           selectable
           contextMenuItems={
             props.onCiteText

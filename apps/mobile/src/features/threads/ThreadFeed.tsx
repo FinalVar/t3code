@@ -2802,7 +2802,13 @@ function renderFeedEntry(
           onPlaybackStart={props.onPlaybackStart}
         />
         {showAssistantMeta ? (
-          <View className="mt-1 flex-row items-center gap-1">
+          <View
+            className={
+              Platform.OS === "android"
+                ? "flex-row items-center gap-1"
+                : "mt-1 flex-row items-center gap-1"
+            }
+          >
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -3383,7 +3389,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const replyActionSize = useMemo(
     () =>
       Platform.OS === "android"
-        ? { button: androidButtonSize, icon: androidIconSize }
+        ? { button: Math.round(androidButtonSize * 0.72), icon: androidIconSize }
         : { button: 28, icon: 13 },
     [androidButtonSize, androidIconSize],
   );
