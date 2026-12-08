@@ -25,7 +25,7 @@ import {
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
 import type { ThreadUsage } from "./thread-usage";
-import { ThreadUsageButton } from "./ThreadUsageButton";
+import { ThreadUsageButton, ThreadUsageTitleButton } from "./ThreadUsageButton";
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -83,16 +83,25 @@ export function ThreadHeader(props: {
       },
     });
   }
-  // Android: drop the Git and Terminal buttons from the floating thread header capsule,
-  // keeping only Files and Context usage.
-  const menus =
-    Platform.OS === "android"
-      ? []
-      : [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const isAndroid = Platform.OS === "android";
+  // Android: drop Files, Git, Terminal, and Context Ring icons from the thread top bar;
+  // instead show the thread title in a clickable glass capsule that opens the Usage sheet.
+  const menus = isAndroid
+    ? []
+    : [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
 
   return (
     <AppBar
       title={props.title}
+      titleContent={
+        isAndroid ? (
+          <ThreadUsageTitleButton
+            environmentId={environmentId}
+            title={props.title}
+            usage={props.usage ?? null}
+          />
+        ) : undefined
+      }
       subtitle={props.subtitle}
       onBackToList={goBack}
       onCompose={props.draft ? undefined : startNewTask}
@@ -105,16 +114,15 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
+      actions={isAndroid ? [] : actions}
       menus={menus}
       trailing={
-        props.usage ? (
+        !isAndroid && props.usage ? (
           <ThreadUsageButton environmentId={environmentId} usage={props.usage} />
         ) : undefined
       }
       hideBottomBorder
-      // The conversation is the page: the floating bar keeps only its buttons.
-      hideFloatingTitle
+      hideFloatingTitle={!isAndroid}
     />
   );
 }

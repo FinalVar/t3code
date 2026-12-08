@@ -141,7 +141,7 @@ export function FloatingBarRow(props: {
           style={{
             minWidth: 0,
             paddingLeft: props.leading ? FLOATING_TITLE_GAP : FLOATING_EDGE_GAP,
-            paddingRight: FLOATING_TITLE_GAP,
+            paddingRight: props.trailing ? FLOATING_TITLE_GAP : FLOATING_EDGE_GAP,
           }}
         >
           {props.title ?? null}
@@ -284,7 +284,7 @@ export function AndroidScreenHeader(props: {
           leading={navigation}
           title={
             props.hideFloatingTitle ? null : (
-              <FloatingBarTitle>
+              <FloatingBarTitle interactive={props.titleContent !== undefined}>
                 {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
               </FloatingBarTitle>
             )

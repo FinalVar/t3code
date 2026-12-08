@@ -115,17 +115,18 @@ half4 main(float2 coord) {
   float coverage = alpha * (1.0 - cover) + cover;
   float3 glass = color * alpha * (1.0 - cover) + uTint.rgb * cover;
 
-  // The highlight just inside the line along the top and bottom, fading round the ends with the
-  // normal's upward part squared (the tab bar) or far faster (controls).
+  // Smooth continuous specular rim around the capsule. On a circular-arc rounded rect, high
+  // powers of normal.y (like normal.y^32) drop abruptly at the corner tangency points and draw
+  // two harsh horizontal bars along the flat top/bottom edges; a quadratic wrap stays C1-smooth
+  // into the rounded ends, and outerEdge avoids a hard plateau at the outermost pixel.
   float line = 0.67 * uPx;
   float within = max(inset - line, 0.0);
   float rise2 = normal.y * normal.y;
-  float rise4 = rise2 * rise2;
-  float rise16 = rise4 * rise4 * rise4 * rise4;
-  float facing = mix(rise2, 0.5 * rise2 * abs(normal.y) * (1.0 + rise16), uRim.w);
+  float facing = mix(0.22 + 0.78 * rise2, 0.16 + 0.64 * rise2, uRim.w);
+  float outerEdge = smoothstep(0.0, 0.6 * uPx, inset);
   float band = clamp(1.0 - within / max(uRim.y, 0.001), 0.0, 1.0);
   float tail = clamp(1.0 - within / (4.5 * uPx), 0.0, 1.0);
-  float shine = min(uRim.x * facing * mix(band, tail, uRim.z), 1.0);
+  float shine = min(uRim.x * facing * outerEdge * mix(band, tail, uRim.z), 1.0);
   glass += (float3(coverage) - (1.0 - uRimAdded) * glass) * shine;
 
   // iOS 27 outlines its glass with a dark line, darkest at the sides; it takes the outermost
