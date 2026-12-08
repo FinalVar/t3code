@@ -10,7 +10,6 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.view.ActionMode
 import android.view.GestureDetector
-import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
@@ -373,7 +372,6 @@ internal class TerminalCanvasView(context: Context) : View(context) {
     anchorRow = wordStartRow
     extentCol = col
     extentRow = row
-    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
   }
 
   private fun extendSelectionTo(px: Float, py: Float) {

@@ -4,7 +4,7 @@ import {
   assistantCitationLabel,
   parseAssistantCitationHref,
 } from "@t3tools/shared/assistantCitations";
-import { Image } from "react-native";
+import { Image, Platform } from "react-native";
 import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markdown";
 import type { ComposerContextRecord } from "@t3tools/contracts";
 import type { MessageResolver } from "../i18n/messages";
@@ -103,7 +103,9 @@ function presentation(
   const link = resolveMarkdownLinkPresentation(url);
   if (link.kind === "file")
     return {
-      label: link.label,
+      // Android: keep file links as wrappable inline-icon text so long filenames never clip past
+      // the screen edge or break Yoga height measurement as unbreakable ReplacementSpan pills.
+      label: Platform.OS === "android" ? undefined : link.label,
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
@@ -132,7 +134,7 @@ export function useEnrichedLinkVariants(
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
       const value = label
         ? {
-            label,
+            label: Platform.OS === "android" ? undefined : label,
             color: textStyle.fileTextColor,
             icon: markdownFileIconSource(resolveMarkdownFileIcon(label)),
           }
@@ -187,6 +189,7 @@ export function useEnrichedLinkVariants(
                       borderRadius: 6,
                       paddingHorizontal: 5,
                       paddingVertical: 2,
+                      ...(Platform.OS === "android" ? { maxWidth: 240 } : {}),
                     },
                   }),
               fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,

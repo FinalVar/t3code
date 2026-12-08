@@ -4,6 +4,7 @@ import type { EnvironmentThread } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
+import { Platform } from "react-native";
 
 import { environmentThreadDetails } from "../../state/threads";
 
@@ -76,5 +77,6 @@ const noStreamHaptics = Atom.make<void>(undefined).pipe(
 
 /** Mount while the thread is on screen to tick haptics as its reply streams. */
 export function threadStreamHaptics(ref: ScopedThreadRef | null): Atom.Atom<void> {
+  if (Platform.OS === "android") return noStreamHaptics;
   return ref === null ? noStreamHaptics : streamHapticsFamily(threadKey(ref));
 }

@@ -230,6 +230,25 @@ function codeBlockElement(
   return undefined;
 }
 
+/**
+ * Extracts markdown `[text](url)` destinations synchronously so link variants and inline icons
+ * are already present on the first native measurement instead of reflowing after `onLinksChange`.
+ */
+function extractMarkdownLinkUrls(markdown: string): ReadonlyArray<string> {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  // Match `](url)` or `](<url>)`, ignoring optional title text after whitespace.
+  const regex = /\]\((?:<([^>\r\n]+)>|([^\s)\r\n]+))/g;
+  for (let match = regex.exec(markdown); match !== null; match = regex.exec(markdown)) {
+    const url = match[1] ?? match[2];
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      urls.push(url);
+    }
+  }
+  return urls;
+}
+
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
   const gt = useGT();
@@ -286,6 +305,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
     };
   }, [props.markdown, fileEmbedLabel]);
+  const staticLinkUrls = useMemo(() => extractMarkdownLinkUrls(markdown), [markdown]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -308,9 +328,16 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         : "",
     [markdown, textLinkRegex],
   );
-  const linkUrls = textLinkKey
-    ? [...new Set([...parsedLinkUrls, ...textLinkKey.split("\n")])]
-    : parsedLinkUrls;
+  const linkUrls = useMemo(
+    () => [
+      ...new Set([
+        ...staticLinkUrls,
+        ...parsedLinkUrls,
+        ...(textLinkKey ? textLinkKey.split("\n") : []),
+      ]),
+    ],
+    [staticLinkUrls, parsedLinkUrls, textLinkKey],
+  );
   const { linkVariants, linkPillContent } = useEnrichedLinkVariants(linkUrls, props, fileHrefs);
   const linkRecognition = useMemo(() => ({ text: textLinkRegex ?? undefined }), [textLinkRegex]);
   const [activeMenu, setActiveMenu] = useState<{
@@ -461,6 +488,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           linkRecognition={linkRecognition}
           containerStyle={{ flexShrink: 1, minWidth: 0 }}
           flavor="github"
+          allowTrailingMargin={Platform.OS === "android"}
           selectable
           contextMenuItems={
             props.onCiteText
