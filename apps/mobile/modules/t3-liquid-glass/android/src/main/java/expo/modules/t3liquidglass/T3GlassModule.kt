@@ -37,35 +37,77 @@ class T3GlassModule : Module() {
     View(T3GlassView::class) {
       Prop("targetTag") { view: T3GlassView, tag: Int? -> view.setTargetTag(tag) }
       // Negative means a capsule: half the shorter side.
-      Prop("cornerRadius") { view: T3GlassView, value: Float -> view.style { cornerRadius = value } }
-      Prop("tint") { view: T3GlassView, value: Int? -> view.style { tint = value ?: 0 } }
-      Prop("contrast") { view: T3GlassView, value: Float -> view.style { contrast = value } }
-      Prop("blur") { view: T3GlassView, value: Float -> view.style { blur = value } }
-      Prop("haze") { view: T3GlassView, value: Float -> view.style { haze = value } }
-      Prop("hazeBlur") { view: T3GlassView, value: Float -> view.style { hazeBlur = value } }
-      Prop("refraction") { view: T3GlassView, value: Float -> view.style { refraction = value } }
-      Prop("bevel") { view: T3GlassView, value: Float -> view.style { bevel = value } }
-      Prop("saturation") { view: T3GlassView, value: Float -> view.style { saturation = value } }
-      Prop("brightness") { view: T3GlassView, value: Float -> view.style { brightness = value } }
-      Prop("rim") { view: T3GlassView, value: Float -> view.style { rim = value } }
-      Prop("rimWidth") { view: T3GlassView, value: Float -> view.style { rimWidth = value } }
-      Prop("rimTail") { view: T3GlassView, value: Float -> view.style { rimTail = value } }
-      Prop("rimFocus") { view: T3GlassView, value: Float -> view.style { rimFocus = value } }
-      Prop("rimAdded") { view: T3GlassView, value: Float -> view.style { rimAdded = value } }
-      Prop("hairline") { view: T3GlassView, value: Float -> view.style { hairline = value } }
-      Prop("hairlineSide") { view: T3GlassView, value: Float -> view.style { hairlineSide = value } }
-      Prop("dispersion") { view: T3GlassView, value: Float -> view.style { dispersion = value } }
-      Prop("fallbackColor") { view: T3GlassView, value: Int? -> view.style { fallbackColor = value ?: 0 } }
-      Prop("shadowOpacity") { view: T3GlassView, value: Float -> view.style { shadowOpacity = value } }
+      Prop("cornerRadius") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.cornerRadius, value) { view.glass.cornerRadius = it }
+      }
+      Prop("tint") { view: T3GlassView, value: Int? ->
+        val next = value ?: 0
+        view.setProp(view.glass.tint, next) { view.glass.tint = it }
+      }
+      Prop("contrast") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.contrast, value) { view.glass.contrast = it }
+      }
+      Prop("blur") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.blur, value) { view.glass.blur = it }
+      }
+      Prop("haze") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.haze, value) { view.glass.haze = it }
+      }
+      Prop("hazeBlur") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.hazeBlur, value) { view.glass.hazeBlur = it }
+      }
+      Prop("refraction") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.refraction, value) { view.glass.refraction = it }
+      }
+      Prop("bevel") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.bevel, value) { view.glass.bevel = it }
+      }
+      Prop("saturation") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.saturation, value) { view.glass.saturation = it }
+      }
+      Prop("brightness") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.brightness, value) { view.glass.brightness = it }
+      }
+      Prop("rim") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.rim, value) { view.glass.rim = it }
+      }
+      Prop("rimWidth") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.rimWidth, value) { view.glass.rimWidth = it }
+      }
+      Prop("rimTail") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.rimTail, value) { view.glass.rimTail = it }
+      }
+      Prop("rimFocus") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.rimFocus, value) { view.glass.rimFocus = it }
+      }
+      Prop("rimAdded") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.rimAdded, value) { view.glass.rimAdded = it }
+      }
+      Prop("hairline") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.hairline, value) { view.glass.hairline = it }
+      }
+      Prop("hairlineSide") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.hairlineSide, value) { view.glass.hairlineSide = it }
+      }
+      Prop("dispersion") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.dispersion, value) { view.glass.dispersion = it }
+      }
+      Prop("fallbackColor") { view: T3GlassView, value: Int? ->
+        val next = value ?: 0
+        view.setProp(view.glass.fallbackColor, next) { view.glass.fallbackColor = it }
+      }
+      Prop("shadowOpacity") { view: T3GlassView, value: Float ->
+        view.setProp(view.glass.shadowOpacity, value) { view.glass.shadowOpacity = it }
+      }
     }
   }
 }
 
 /**
  * Liquid glass over a [T3GlassTargetView], after FlClash's iOS 27 glass (see [GlassShaders]): the
- * target's recorded content, registered with the screen behind this view, laid out twice in one
- * atlas (once lightly frosted, once hazed) and bent, tinted and lit by one shader (API 33+).
- * Without a target or below API 31 it paints [GlassStyle.fallbackColor] instead.
+ * target's recorded content, registered with the screen behind this view, laid out in one atlas
+ * (full-resolution sharp copy + optional half-resolution hazed copy) and bent, tinted and lit by
+ * one shader (API 33+). Without a target or below API 31 it paints [GlassStyle.fallbackColor].
  */
 class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   internal class GlassStyle {
@@ -93,7 +135,7 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   }
 
   private val density = resources.displayMetrics.density
-  private val glass = GlassStyle()
+  internal val glass = GlassStyle()
   private var targetTag: Int? = null
   private var target: GlassTargetLayout? = null
   private val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -117,6 +159,8 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.PLUS }
+  private val glowStops = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+  private val glowColors = IntArray(5)
   private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
   }
@@ -140,8 +184,9 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     clipChildren = false
   }
 
-  internal fun style(block: GlassStyle.() -> Unit) {
-    glass.block()
+  internal inline fun <T> setProp(current: T, next: T, assign: (T) -> Unit) {
+    if (current == next) return
+    assign(next)
     effectStale = true
     invalidate()
   }
@@ -238,10 +283,18 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
 
   private fun usesHaze(): Boolean = modern && glass.haze > 0f && glass.hazeBlur > 0f
 
-  // Room around the pane for the blur to read what lies past its edge.
-  private fun padding(): Int {
-    val sigma = max(glass.blur, if (usesHaze()) glass.hazeBlur else 0f) * density
+  // Sharp copy only needs room for its own blur + dispersion; when pill uses blur=0 and hazeBlur=15.6,
+  // keeping sharp padding minimal avoids wasting >160px of offscreen margin on every side.
+  private fun sharpPadding(): Int {
+    val sigma =
+      (if (modern) glass.blur else max(glass.blur, glass.hazeBlur * glass.haze)) * density
     return ceil(sigma * 3f + glass.dispersion * density + 2f).toInt()
+  }
+
+  // Haze runs at half resolution (4x fewer pixels and half the blur radius).
+  private fun hazePadding(): Int {
+    val sigma = glass.hazeBlur * density * HAZE_SCALE
+    return ceil(sigma * 3f + 2f).toInt()
   }
 
   private fun liveBackdrop(): Boolean =
@@ -256,6 +309,7 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
 
   private fun syncBackdrop() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    if (!isShown) return
     val atlas = atlas ?: return
     val sharp = sharp ?: return
     val target = resolveTarget()
@@ -281,13 +335,24 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     ) {
       return
     }
-    val pad = padding()
+    val sharpPad = sharpPadding()
     val haze = usesHaze()
-    val copyWidth = width + 2 * pad
-    val copyHeight = height + 2 * pad
-    recordCopy(sharp, source, pad, copyWidth, copyHeight, 0)
-    if (haze) recordCopy(hazed!!, source, pad, copyWidth, copyHeight, copyHeight)
-    atlas.setPosition(0, 0, copyWidth, if (haze) copyHeight * 2 else copyHeight)
+    val sharpW = width + 2 * sharpPad
+    val sharpH = height + 2 * sharpPad
+    recordCopy(sharp, source, sharpPad, sharpW, sharpH, 0, 1f)
+
+    var hazePad = 0
+    var hazeW = 0
+    var hazeH = 0
+    if (haze) {
+      hazePad = hazePadding()
+      hazeW = ceil(width * HAZE_SCALE).toInt() + 2 * hazePad
+      hazeH = ceil(height * HAZE_SCALE).toInt() + 2 * hazePad
+      recordCopy(hazed!!, source, hazePad, hazeW, hazeH, sharpH, HAZE_SCALE)
+    }
+    val atlasW = if (haze) max(sharpW, hazeW) else sharpW
+    val atlasH = if (haze) sharpH + hazeH else sharpH
+    atlas.setPosition(0, 0, atlasW, atlasH)
     val canvas = atlas.beginRecording()
     try {
       canvas.drawRenderNode(sharp)
@@ -296,7 +361,12 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
       atlas.endRecording()
     }
     if (effectStale || width != recordedWidth || height != recordedHeight) {
-      applyEffects(pad.toFloat(), copyHeight.toFloat(), haze)
+      applyEffects(
+        sharpPad = sharpPad.toFloat(),
+        hazeOriginX = hazePad.toFloat(),
+        hazeOriginY = (sharpH + hazePad).toFloat(),
+        haze = haze,
+      )
       effectStale = false
     }
     recorded = true
@@ -305,7 +375,15 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     recordedHeight = height
   }
 
-  private fun recordCopy(node: RenderNode, source: RenderNode, pad: Int, w: Int, h: Int, top: Int) {
+  private fun recordCopy(
+    node: RenderNode,
+    source: RenderNode,
+    pad: Int,
+    w: Int,
+    h: Int,
+    top: Int,
+    scale: Float,
+  ) {
     node.setPosition(0, top, w, top + h)
     val canvas = node.beginRecording()
     try {
@@ -314,6 +392,7 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
       // the page would show there.
       if (Color.alpha(glass.fallbackColor) == 255) canvas.drawColor(glass.fallbackColor)
       canvas.translate(pad.toFloat(), pad.toFloat())
+      if (scale != 1f) canvas.scale(scale, scale)
       canvas.concat(mapping)
       canvas.drawRenderNode(source)
     } finally {
@@ -330,7 +409,12 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     return RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
   }
 
-  private fun applyEffects(pad: Float, hazeOffset: Float, haze: Boolean) {
+  private fun applyEffects(
+    sharpPad: Float,
+    hazeOriginX: Float,
+    hazeOriginY: Float,
+    haze: Boolean,
+  ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val shader = pane
     if (!modern || shader == null) {
@@ -340,10 +424,11 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
       return
     }
     sharp?.setRenderEffect(blurEffect(glass.blur))
-    hazed?.setRenderEffect(if (haze) blurEffect(glass.hazeBlur) else null)
+    hazed?.setRenderEffect(if (haze) blurEffect(glass.hazeBlur * HAZE_SCALE) else null)
     val tint = glass.tint
-    shader.setFloatUniform("uOrigin", pad, pad)
-    shader.setFloatUniform("uHazeOffset", 0f, if (haze) hazeOffset else 0f)
+    shader.setFloatUniform("uOrigin", sharpPad, sharpPad)
+    shader.setFloatUniform("uHazeOrigin", if (haze) hazeOriginX else 0f, if (haze) hazeOriginY else 0f)
+    shader.setFloatUniform("uHazeScale", if (haze) HAZE_SCALE else 1f)
     shader.setFloatUniform("uSize", width.toFloat(), height.toFloat())
     shader.setFloatUniform("uRadius", radius())
     shader.setFloatUniform("uOptics", glass.bevel * density, glass.refraction * density)
@@ -361,7 +446,6 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     shader.setFloatUniform("uRimAdded", glass.rimAdded)
     shader.setFloatUniform("uHairline", glass.hairline, glass.hairlineSide)
     shader.setFloatUniform("uDispersion", glass.dispersion * density)
-    shader.setFloatUniform("uSpread", glass.blur * density)
     shader.setFloatUniform("uPx", density)
     atlas?.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"))
   }
@@ -385,7 +469,7 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
         recorded = false
         syncBackdrop()
       }
-      val pad = padding().toFloat()
+      val pad = sharpPadding().toFloat()
       val save = canvas.save()
       canvas.clipPath(outline)
       canvas.translate(-pad, -pad)
@@ -410,16 +494,15 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   private fun drawGlow(canvas: Canvas) {
     if (press <= 0.001f) return
     val strength = press * 0.16f
-    val reach = height / sqrt(2f) * (1f + if (pressing) 0f else 3f * (1f - press))
+    val reach = max(height / sqrt(2f) * (1f + if (pressing) 0f else 3f * (1f - press)), 1f)
     val cx = if (touchX.isNaN()) width / 2f else touchX
     val cy = if (touchY.isNaN()) height / 2f else touchY
-    val stops = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-    val colors = IntArray(stops.size) { index ->
-      val d = stops[index] * 2.5f
+    for (index in glowStops.indices) {
+      val d = glowStops[index] * 2.5f
       val alpha = (strength * exp(-(d * d)) * 255f).toInt().coerceIn(0, 255)
-      Color.argb(alpha, 255, 255, 255)
+      glowColors[index] = Color.argb(alpha, 255, 255, 255)
     }
-    glowPaint.shader = RadialGradient(cx, cy, reach * 2.5f, colors, stops, Shader.TileMode.CLAMP)
+    glowPaint.shader = RadialGradient(cx, cy, reach * 2.5f, glowColors, glowStops, Shader.TileMode.CLAMP)
     val save = canvas.save()
     canvas.clipPath(outline)
     canvas.drawRect(rect, glowPaint)
@@ -438,5 +521,9 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     canvas.translate(0f, -dy)
     canvas.drawRoundRect(rect, radius, radius, clearPaint)
     canvas.restoreToCount(save)
+  }
+
+  private companion object {
+    const val HAZE_SCALE = 0.5f
   }
 }

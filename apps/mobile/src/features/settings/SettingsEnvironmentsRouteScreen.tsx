@@ -5,13 +5,24 @@ import { useAtomValue } from "@effect/atom-react";
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { AsyncResult } from "effect/reactivity";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 
+import { SettingsRow } from "./components/SettingsRow";
+import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
+import {
+  isIgnoringAndroidBatteryOptimizations,
+  requestIgnoreAndroidBatteryOptimizations,
+  setAndroidKeepAliveRunning,
+} from "../../connection/android-keepalive";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
@@ -69,6 +80,25 @@ export function SettingsEnvironmentsRouteScreen() {
   );
   const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
   const cloudRefreshPendingRef = useRef(false);
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const keepAliveEnabled = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value.androidBackgroundKeepAliveEnabled !== false
+    : true;
+  const [batteryUnrestricted, setBatteryUnrestricted] = useState(() =>
+    isIgnoringAndroidBatteryOptimizations(),
+  );
+  const handleKeepAliveChange = (enabled: boolean) => {
+    setAndroidKeepAliveRunning(enabled);
+    void saveMobilePreferences.run(appAtomRegistry, {
+      androidBackgroundKeepAliveEnabled: enabled,
+    });
+  };
+  const handleBatteryOptimizationPress = () => {
+    requestIgnoreAndroidBatteryOptimizations();
+    setTimeout(() => {
+      setBatteryUnrestricted(isIgnoringAndroidBatteryOptimizations());
+    }, 1500);
+  };
   async function refreshCloudEnvironments() {
     if (!relaySession || cloudRefreshPendingRef.current) return;
     cloudRefreshPendingRef.current = true;
@@ -205,6 +235,26 @@ export function SettingsEnvironmentsRouteScreen() {
             : {})}
         />
         <PullRequestRoutingSettings />
+        {Platform.OS === "android" ? (
+          <View collapsable={false} className="mt-5">
+            <SettingsSection title={gt`Connection & keep-alive`}>
+              <SettingsSwitchRow
+                icon="wifi"
+                label={gt`Background keep-alive`}
+                subtitle={gt`Uses a silent notification and native 15s WebSocket heartbeat so backgrounded sessions stay connected.`}
+                value={keepAliveEnabled}
+                onValueChange={handleKeepAliveChange}
+              />
+              <SettingsRow
+                icon="bolt.circle"
+                label={gt`Battery optimization`}
+                value={batteryUnrestricted ? gt`Unrestricted` : gt`Restricted`}
+                valuePosition="trailing"
+                onPress={handleBatteryOptimizationPress}
+              />
+            </SettingsSection>
+          </View>
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );

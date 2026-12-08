@@ -222,7 +222,6 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
               ) : (
                 <View style={{ width: buttonSize, height: buttonSize }} />
               )}
-              {filterMenu ?? <View style={{ width: buttonSize, height: buttonSize }} />}
               {compose ? (
                 <AndroidHeaderIconButton
                   accessibilityLabel={compose.accessibilityLabel}

@@ -1,6 +1,6 @@
 import { Hct } from "@material/material-color-utilities";
 import { requireNativeView } from "expo";
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   findNodeHandle,
   processColor,
@@ -57,7 +57,7 @@ const OverlayGlassScopeContext = createContext<GlassScope | null>(null);
 /** Glass inside this scope samples the scope's target, which must not contain it. */
 export function LiquidGlassScope(props: { readonly children: ReactNode }) {
   const [tag, setTag] = useState<number | null>(null);
-  const scope = { tag, setTag };
+  const scope = useMemo(() => ({ tag, setTag }), [tag]);
   return (
     <GlassScopeContext value={scope}>
       <OverlayGlassScopeContext value={scope}>{props.children}</OverlayGlassScopeContext>
@@ -84,17 +84,17 @@ export function OverlayGlassScope(props: {
 export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactNode }) {
   const setTag = use(GlassScopeContext)?.setTag;
   const { children, ...rest } = props;
+  const targetRef = useCallback(
+    (view: ViewInstance | null) => {
+      if (!view || !setTag) return;
+      setTag(findNodeHandle(view) ?? null);
+      return () => setTag(null);
+    },
+    [setTag],
+  );
   if (!setTag) return <View {...rest}>{children}</View>;
   return (
-    <NativeGlassTarget
-      {...rest}
-      collapsable={false}
-      ref={(view) => {
-        if (!view) return;
-        setTag(findNodeHandle(view) ?? null);
-        return () => setTag(null);
-      }}
-    >
+    <NativeGlassTarget {...rest} collapsable={false} ref={targetRef}>
       <GlassScopeContext value={null}>{children}</GlassScopeContext>
     </NativeGlassTarget>
   );
@@ -229,7 +229,9 @@ export function LiquidGlass({
 }: LiquidGlassProps) {
   const scope = use(GlassScopeContext);
   const { themeVariables, themeAppearance } = useAppearancePreferences();
-  const look = glassLook(variant, themeAppearance === "dark", themeVariables["--color-card"]);
+  const isDark = themeAppearance === "dark";
+  const cardColor = themeVariables["--color-card"];
+  const look = useMemo(() => glassLook(variant, isDark, cardColor), [variant, isDark, cardColor]);
   return (
     <NativeGlass
       {...props}

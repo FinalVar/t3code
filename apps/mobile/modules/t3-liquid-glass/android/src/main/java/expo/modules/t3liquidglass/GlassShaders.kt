@@ -2,10 +2,9 @@
    The pane's optics follow shaders/liquid_glass.frag of prism_ui (github.com/chen08209/prism_ui),
    FlClash's iOS 27 Liquid Glass, licensed GPL-3.0 (see LICENSE-prism_ui in this module): the
    bevel's refraction, the parted colors, the sharp-and-hazed frost, the tint that thickens over
-   clashing content, and the rim's highlight and dark line. Changed: lengths in device pixels, a rounded rectangle instead of the
-   engine's superellipse, and the frost taken from two pre-blurred copies of the backdrop laid out
-   in one atlas (the sharp copy at uOrigin, the hazed one uHazeOffset below it) instead of a
-   per-pixel Vogel disc.
+   clashing content, and the rim's highlight and dark line. Changed: lengths in device pixels, a
+   rounded rectangle instead of the engine's superellipse, a half-resolution pre-blurred haze
+   backing in the atlas, and single-tap contrast probes on the already-blurred backdrop.
  */
 package expo.modules.t3liquidglass
 
@@ -13,7 +12,8 @@ internal object GlassShaders {
   const val PANE = """
 uniform shader content;
 uniform float2 uOrigin;
-uniform float2 uHazeOffset;
+uniform float2 uHazeOrigin;
+uniform float uHazeScale;
 uniform float2 uSize;
 uniform float uRadius;
 // Bevel width, refraction depth.
@@ -30,8 +30,6 @@ uniform float uRimAdded;
 // Dark line along the top and bottom, and at the sides.
 uniform float2 uHairline;
 uniform float uDispersion;
-// How far apart the tint's taps sit, as the sharp copy's frost.
-uniform float uSpread;
 uniform float uPx;
 
 const float3 kLuma = float3(0.2126, 0.7152, 0.0722);
@@ -54,16 +52,13 @@ half4 sharpAt(float2 p) {
 }
 
 half4 hazeAt(float2 p) {
-  return content.eval(uOrigin + uHazeOffset + clamp(p, float2(0.0), uSize));
+  return content.eval(uHazeOrigin + clamp(p, float2(0.0), uSize) * uHazeScale);
 }
 
+// Both sharp (regular/menu) and haze (pill) are already hardware-blurred, so one tap per probe
+// point is enough to measure backdrop luminance instead of four taps per probe.
 half4 behindAt(float2 p) {
-  if (uHaze > 0.0) {
-    return hazeAt(p);
-  }
-  float s = max(uSpread, uPx);
-  return 0.25 * (sharpAt(p + float2(s, s)) + sharpAt(p - float2(s, s))
-      + sharpAt(p + float2(s, -s)) + sharpAt(p + float2(-s, s)));
+  return uHaze > 0.0 ? hazeAt(p) : sharpAt(p);
 }
 
 half4 main(float2 coord) {

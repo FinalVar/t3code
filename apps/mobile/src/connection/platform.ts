@@ -22,6 +22,7 @@ import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
+import { evictAndroidConnectionPool } from "./android-keepalive";
 import { mobileApplicationActiveWakeup } from "./app-state-wakeups";
 import * as EnvironmentOwnedDataCleanup from "./environment-owned-data-cleanup";
 import { createMobileNetworkState } from "./network-state";
@@ -51,6 +52,9 @@ const layerWakeups = Wakeups.layer({
               }
               if (state === "active") {
                 const wakeup = mobileApplicationActiveWakeup(backgroundedAtMs, Date.now());
+                if (wakeup === "application-active-long") {
+                  evictAndroidConnectionPool();
+                }
                 if (wakeup !== null) Queue.offerUnsafe(queue, wakeup);
                 backgroundedAtMs = null;
               }
@@ -62,7 +66,7 @@ const layerWakeups = Wakeups.layer({
       managedRelayAccountChanges(appAtomRegistry).pipe(
         Stream.map(() => "credentials-changed" as const),
       ),
-      networkPathChanges,
+      networkPathChanges.pipe(Stream.tap(() => Effect.sync(evictAndroidConnectionPool))),
     ],
     { concurrency: "unbounded" },
   ),

@@ -5,7 +5,6 @@ import {
   BoundedThreadSnapshotLoader,
   ThreadHistoryController,
 } from "@t3tools/client-runtime/state/threads";
-import { Platform } from "react-native";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
@@ -38,7 +37,9 @@ type ConnectionLayerSource =
 const layerProvidedClientConnection = layerSnapshotLoader.pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
-      routeOrder: Platform.OS === "android" ? "saved" : "responsive",
+      // Responsive route racing gives preferred direct/LAN routes a 500ms head start before
+      // falling back to Tailscale/relay instead of stalling 2.5s on unreachable saved routes.
+      routeOrder: "responsive",
       omitKeybindings: true,
       sparseSettings: true,
       usageLimitSources: true,
