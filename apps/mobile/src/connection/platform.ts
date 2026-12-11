@@ -37,6 +37,9 @@ const mobileNetworkState = createMobileNetworkState({
 const layerConnectivity = mobileNetworkState.layerConnectivity;
 const networkPathChanges = mobileNetworkState.networkPathChanges;
 
+// Fork: this module loads with the app, so it stands for when the process started.
+const processStartedAtMs = Date.now();
+
 const layerWakeups = Wakeups.layer({
   changes: Stream.mergeAll(
     [
@@ -45,18 +48,26 @@ const layerWakeups = Wakeups.layer({
           Effect.gen(function* () {
             const nowMs = yield* Clock.currentTimeMillis;
             let backgroundedAtMs = AppState.currentState === "background" ? nowMs : null;
+            // Only while the launch's own activation is still to come.
+            let launchedAtMs: number | null =
+              AppState.currentState === "active" ? null : processStartedAtMs;
             return AppState.addEventListener("change", (state) => {
               if (state === "background") {
                 backgroundedAtMs = Date.now();
                 return;
               }
               if (state === "active") {
-                const wakeup = mobileApplicationActiveWakeup(backgroundedAtMs, Date.now());
+                const wakeup = mobileApplicationActiveWakeup(
+                  backgroundedAtMs,
+                  Date.now(),
+                  launchedAtMs,
+                );
                 if (wakeup === "application-active-long") {
                   evictAndroidConnectionPool();
                 }
                 if (wakeup !== null) Queue.offerUnsafe(queue, wakeup);
                 backgroundedAtMs = null;
+                launchedAtMs = null;
               }
             });
           }),
