@@ -232,7 +232,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       active: boringSidebarEnabled
         ? sortInboxThreadsByReturn(active)
         : workingShelfEnabled
-          ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt)
+          ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads)
           : sortActiveThreadsForList(active, threadListInboxReturns.isWorking),
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),

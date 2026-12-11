@@ -16,11 +16,7 @@ import {
   pickableProjectGroups,
   resolveScratchProjectScopeKey,
 } from "./projectGrouping.ts";
-import {
-  getThreadSortTimestamp,
-  threadLatestActivityMs,
-  toSortableTimestamp,
-} from "./threadSort.ts";
+import { getThreadSortTimestamp, toSortableTimestamp } from "./threadSort.ts";
 
 /** The project choices of a mobile thread list's filter: one per project group. */
 export type HomeProjectSortOrder = Exclude<SidebarProjectSortOrder, "manual">;
@@ -130,6 +126,17 @@ export function findHomeProjectScope(
       ),
     ) ??
     null
+  );
+}
+
+/** Fork: when a thread last moved, so a project with a fresh reply rises like one with a fresh send. */
+function threadLatestActivityMs(thread: EnvironmentThreadShell): number {
+  return Math.max(
+    toSortableTimestamp(thread.createdAt) ?? 0,
+    toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestUserAuthoredMessageAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
   );
 }
 

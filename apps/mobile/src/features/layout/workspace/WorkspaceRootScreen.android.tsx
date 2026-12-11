@@ -5,7 +5,6 @@ import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { useMemo, type ReactNode } from "react";
 import { View } from "react-native";
-import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { AppBar } from "../../../components/ui/AppBar";
 import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
@@ -46,22 +45,11 @@ function WorkspaceRoot() {
     (state) => state.tabs[state.selectedTab].searchMode === "resting",
   );
   const enabled = useEnabledNavigationTabs();
-  const insets = useSafeAreaInsets();
-  // One stable value for every pane, so switching tabs leaves each pane's context alone and
-  // hidden panes do not re-render.
-  const panes = useMemo(() => {
-    const pane = {
-      context: {
-        ...controls,
-        bottomClearance: layout.usesSplitView ? controls.bottomClearance : 16,
-      },
-      insets,
-    };
-    return Object.fromEntries(TABS.map((paneTab) => [paneTab, pane])) as Record<
-      WorkspaceTab,
-      typeof pane
-    >;
-  }, [controls, layout.usesSplitView, insets]);
+  // Keep context references stable across tab switches so hidden panes do not re-render.
+  const paneContext = useMemo(
+    () => ({ ...controls, bottomClearance: layout.usesSplitView ? controls.bottomClearance : 16 }),
+    [controls, layout.usesSplitView],
+  );
   const selectTab = useSelectWorkspaceTab();
   // Tabs are panes of Home, not routes, so Back has nothing to pop and would leave the app.
   // An open search keeps Back for itself.
@@ -114,26 +102,24 @@ function WorkspaceRoot() {
     );
 
   return (
-    <WorkspaceTabsContext value={panes[tab].context}>
+    <WorkspaceTabsContext value={paneContext}>
       <View className={layout.usesSplitView ? "flex-1 bg-screen" : "flex-1 bg-header"}>
         {!layout.usesSplitView ? (
           <NativeStackScreenOptions options={{ headerShown: false }} />
         ) : null}
         {enabled.length === 0 ? (
-          <SafeAreaInsetsContext value={panes[tab].insets}>
-            {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
-          </SafeAreaInsetsContext>
+          layout.usesSplitView ? (
+            <View className="flex-1 bg-screen" />
+          ) : (
+            <WorkspaceNoTabs />
+          )
         ) : (
           <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
             <WorkspaceTabPanes
               tabs={layout.usesSplitView ? TABS : PHONE_TABS}
               selected={layout.usesSplitView ? tab : "threads"}
               renderTab={(tab) => (
-                <WorkspaceTabsContext value={panes[tab].context}>
-                  <SafeAreaInsetsContext value={panes[tab].insets}>
-                    {renderPane(tab)}
-                  </SafeAreaInsetsContext>
-                </WorkspaceTabsContext>
+                <WorkspaceTabsContext value={paneContext}>{renderPane(tab)}</WorkspaceTabsContext>
               )}
             />
           </WorkspaceAppBarScope>

@@ -199,36 +199,4 @@ describe("sortActiveThreadsByOrderKey", () => {
       ),
     ).toEqual(["brand-new", "newer", "arranged", "older", "saved"]);
   });
-
-  it("moves an unarranged thread up when the user sends or the agent replies", () => {
-    const run = (requestedAt: string, completedAt: string | null) => ({
-      requestedAt,
-      completedAt,
-    });
-    const sorted = sortActiveThreadsByOrderKey([
-      { id: "newest-created", createdAt: "2026-03-09T12:00:00.000Z", latestRun: null },
-      {
-        id: "replied",
-        createdAt: "2026-03-09T09:00:00.000Z",
-        latestRun: run("2026-03-09T10:00:00.000Z", "2026-03-09T14:00:00.000Z"),
-      },
-      {
-        id: "sent",
-        createdAt: "2026-03-09T08:00:00.000Z",
-        latestUserAuthoredMessageAt: "2026-03-09T13:00:00.000Z",
-      },
-      {
-        id: "arranged",
-        createdAt: "2026-03-09T07:00:00.000Z",
-        activeOrderKey: "f",
-        latestRun: run("2026-03-09T15:00:00.000Z", "2026-03-09T16:00:00.000Z"),
-      },
-    ]);
-    expect(sorted.map((thread) => thread.id)).toEqual([
-      "replied",
-      "sent",
-      "newest-created",
-      "arranged",
-    ]);
-  });
 });

@@ -182,6 +182,7 @@ export function AndroidScreenHeader(props: {
   readonly subtitle?: string | null;
   /** A floating bar shows no title, only its buttons' glass (the thread screen). */
   readonly hideFloatingTitle?: boolean;
+  readonly subtitleAccent?: boolean;
   readonly actions?: ReadonlyArray<AndroidHeaderAction>;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
@@ -339,7 +340,11 @@ export function AndroidScreenHeader(props: {
               </NativeText>
               {props.subtitle ? (
                 <NativeText
-                  color={colors["--color-foreground-muted"]}
+                  color={
+                    props.subtitleAccent
+                      ? colors["--color-primary-text"]
+                      : colors["--color-foreground-muted"]
+                  }
                   maxLines={1}
                   overflow="ellipsis"
                   style={subtitleTypography}
