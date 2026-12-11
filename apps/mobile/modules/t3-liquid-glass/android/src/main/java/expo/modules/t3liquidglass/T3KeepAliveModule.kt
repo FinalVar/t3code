@@ -3,6 +3,8 @@ package expo.modules.t3liquidglass
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -27,17 +29,22 @@ class T3KeepAliveModule : Module() {
       configureWebSocketClientOnce()
     }
 
-    Function("startKeepAlive") { title: String, subtitle: String ->
+    Function("startKeepAlive") {
       val context = appContext.reactContext ?: return@Function false
       val intent = Intent(context, T3KeepAliveService::class.java).apply {
         action = T3KeepAliveService.ACTION_START
-        putExtra(T3KeepAliveService.EXTRA_TITLE, title)
-        putExtra(T3KeepAliveService.EXTRA_SUBTITLE, subtitle)
       }
       runCatching {
         ContextCompat.startForegroundService(context, intent)
         true
       }.getOrDefault(false)
+    }
+
+    // What the notification says, how many agents are working, and whether the app is in the
+    // background, which together decide when the service lets go.
+    Function("setKeepAliveState") { title: String, text: String, activeCount: Int, background: Boolean ->
+      T3KeepAliveService.state = T3KeepAliveService.State(title, text, activeCount, background)
+      Handler(Looper.getMainLooper()).post { T3KeepAliveService.instance?.refresh() }
     }
 
     Function("stopKeepAlive") {

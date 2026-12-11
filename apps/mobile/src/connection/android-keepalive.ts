@@ -1,32 +1,27 @@
 import { requireOptionalNativeModule } from "expo";
-import { AsyncResult } from "effect/reactivity";
+import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 
-import { appAtomRegistry } from "../state/atom-registry";
-import { mobilePreferencesAtom } from "../state/preferences";
-
-interface NativeKeepAliveModule {
-  startKeepAlive(title: string, subtitle: string): boolean;
+export interface NativeKeepAliveModule {
+  startKeepAlive(): boolean;
   stopKeepAlive(): boolean;
+  setKeepAliveState(title: string, text: string, activeCount: number, background: boolean): void;
   evictConnectionPool(): void;
   isIgnoringBatteryOptimizations(): boolean;
   requestIgnoreBatteryOptimizations(): boolean;
 }
 
-const nativeKeepAlive =
+export const nativeKeepAlive =
   Platform.OS === "android"
     ? requireOptionalNativeModule<NativeKeepAliveModule>("T3KeepAlive")
     : null;
-
-const DEFAULT_TITLE = "T3 Code";
-const DEFAULT_SUBTITLE = "Background connection keep-alive active";
 
 /**
  * Drops stale idle HTTP sockets from OkHttp's shared connection pool on network switches and
  * long background resumes so route checks and auth handshakes open fresh sockets immediately.
  */
 export function evictAndroidConnectionPool(): void {
-  if (Platform.OS !== "android" || !nativeKeepAlive) return;
+  if (!nativeKeepAlive) return;
   try {
     nativeKeepAlive.evictConnectionPool();
   } catch {
@@ -34,23 +29,8 @@ export function evictAndroidConnectionPool(): void {
   }
 }
 
-export function setAndroidKeepAliveRunning(
-  enabled: boolean,
-  title = DEFAULT_TITLE,
-  subtitle = DEFAULT_SUBTITLE,
-): boolean {
-  if (Platform.OS !== "android" || !nativeKeepAlive) return false;
-  try {
-    if (!enabled) return nativeKeepAlive.stopKeepAlive();
-    if (AppState.currentState === "background") return false;
-    return nativeKeepAlive.startKeepAlive(title, subtitle);
-  } catch {
-    return false;
-  }
-}
-
 export function isIgnoringAndroidBatteryOptimizations(): boolean {
-  if (Platform.OS !== "android" || !nativeKeepAlive) return true;
+  if (!nativeKeepAlive) return true;
   try {
     return nativeKeepAlive.isIgnoringBatteryOptimizations();
   } catch {
@@ -58,8 +38,18 @@ export function isIgnoringAndroidBatteryOptimizations(): boolean {
   }
 }
 
+function subscribeAppState(onChange: () => void): () => void {
+  const subscription = AppState.addEventListener("change", onChange);
+  return () => subscription.remove();
+}
+
+/** Re-read whenever the app comes back, since the system dialog that changes it is another app. */
+export function useAndroidBatteryUnrestricted(): boolean {
+  return useSyncExternalStore(subscribeAppState, isIgnoringAndroidBatteryOptimizations);
+}
+
 export function requestIgnoreAndroidBatteryOptimizations(): boolean {
-  if (Platform.OS !== "android" || !nativeKeepAlive) return false;
+  if (!nativeKeepAlive) return false;
   try {
     return nativeKeepAlive.requestIgnoreBatteryOptimizations();
   } catch {
@@ -68,53 +58,50 @@ export function requestIgnoreAndroidBatteryOptimizations(): boolean {
 }
 
 /**
- * Keeps the Android foreground keep-alive service aligned with the user's preference (on by
- * default on Android). Only starts the service while foregrounded to comply with Android 12+
- * foreground service launch rules.
+ * Keeps the foreground keep-alive service in step with the app. Android only lets the app start
+ * the service while it is in the foreground, so it starts there; in the background the service
+ * itself lets go once no agent has been working for a while (see `T3KeepAliveService`).
  */
-export function installAndroidKeepAlive(): () => void {
-  if (Platform.OS !== "android" || !nativeKeepAlive) return () => {};
-
-  let desired = true;
+export function createKeepAliveController(
+  native: Pick<NativeKeepAliveModule, "startKeepAlive" | "stopKeepAlive" | "setKeepAliveState">,
+  describe: (activeCount: number) => string,
+) {
+  let enabled = true;
+  let background = false;
+  let activeCount = 0;
   let started = false;
 
-  const sync = (forceStart = false) => {
-    if (!desired) {
-      if (started) {
-        started = false;
-        setAndroidKeepAliveRunning(false);
-      } else {
-        setAndroidKeepAliveRunning(false);
-      }
-      return;
-    }
-    if (AppState.currentState === "background") return;
-    if (forceStart || !started) {
-      started = setAndroidKeepAliveRunning(true);
-    }
+  const push = () =>
+    native.setKeepAliveState("T3 Code", describe(activeCount), activeCount, background);
+  const ensureStarted = () => {
+    if (!enabled || background || started) return;
+    started = native.startKeepAlive();
   };
 
-  const unsubscribePreferences = appAtomRegistry.subscribe(
-    mobilePreferencesAtom,
-    (result) => {
-      if (!AsyncResult.isSuccess(result)) return;
-      desired = result.value.androidBackgroundKeepAliveEnabled !== false;
-      sync();
+  return {
+    setEnabled(next: boolean) {
+      if (next === enabled) return;
+      enabled = next;
+      if (enabled) {
+        push();
+        ensureStarted();
+      } else {
+        started = false;
+        native.stopKeepAlive();
+      }
     },
-    { immediate: true },
-  );
-
-  // Start immediately on launch (default is enabled) and re-ensure on foreground return.
-  sync(true);
-
-  const appStateSubscription = AppState.addEventListener("change", (state) => {
-    if (state === "active") {
-      sync(true);
-    }
-  });
-
-  return () => {
-    unsubscribePreferences();
-    appStateSubscription.remove();
+    setBackground(next: boolean) {
+      background = next;
+      if (!enabled) return;
+      push();
+      // The service may have stopped itself while the app was away.
+      if (!background) started = false;
+      ensureStarted();
+    },
+    setActiveCount(next: number) {
+      if (next === activeCount) return;
+      activeCount = next;
+      if (enabled) push();
+    },
   };
 }

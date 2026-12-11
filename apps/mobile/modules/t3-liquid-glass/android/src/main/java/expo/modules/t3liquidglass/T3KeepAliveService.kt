@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
@@ -16,20 +18,27 @@ import androidx.core.app.ServiceCompat
  * Low-priority foreground service that keeps Android/OEM power managers (such as ColorOS) from
  * freezing the process and tearing down active WebSocket sessions while the app is in background.
  * It does not hold a CPU WakeLock; native OkHttp WebSocket ping frames keep NAT/Tailscale warm.
+ *
+ * It only holds on while it is worth it: in the background with no agent working it stops after
+ * [IDLE_GRACE_MS], and the app starts it again when it returns to the foreground.
  */
 class T3KeepAliveService : Service() {
+  private val handler = Handler(Looper.getMainLooper())
+  private val idleStop = Runnable { stopKeepAlive() }
+
   override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    instance = this
+  }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == ACTION_STOP) {
       stopKeepAlive()
       return START_NOT_STICKY
     }
-    val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: DEFAULT_TITLE
-    val subtitle =
-      intent?.getStringExtra(EXTRA_SUBTITLE)?.takeIf { it.isNotBlank() } ?: DEFAULT_SUBTITLE
     ensureChannel()
-    val notification = buildNotification(title, subtitle)
     val serviceType =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -37,11 +46,23 @@ class T3KeepAliveService : Service() {
         0
       }
     runCatching {
-      ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, serviceType)
+      ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), serviceType)
     }.onFailure {
       stopSelf()
+      return START_NOT_STICKY
     }
+    refresh()
     return START_NOT_STICKY
+  }
+
+  /** Re-reads [state]: reschedules the idle stop and redraws the notification. */
+  internal fun refresh() {
+    handler.removeCallbacks(idleStop)
+    val current = state
+    if (current.background && current.activeCount == 0) {
+      handler.postDelayed(idleStop, IDLE_GRACE_MS)
+    }
+    getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
@@ -50,6 +71,8 @@ class T3KeepAliveService : Service() {
   }
 
   override fun onDestroy() {
+    handler.removeCallbacks(idleStop)
+    if (instance === this) instance = null
     runCatching {
       ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
@@ -57,6 +80,7 @@ class T3KeepAliveService : Service() {
   }
 
   private fun stopKeepAlive() {
+    handler.removeCallbacks(idleStop)
     runCatching {
       ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
@@ -81,7 +105,8 @@ class T3KeepAliveService : Service() {
     manager.createNotificationChannel(channel)
   }
 
-  private fun buildNotification(title: String, subtitle: String): Notification {
+  private fun buildNotification(): Notification {
+    val current = state
     val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
       flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
@@ -95,8 +120,8 @@ class T3KeepAliveService : Service() {
     }
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(resolveSmallIcon())
-      .setContentTitle(title)
-      .setContentText(subtitle)
+      .setContentTitle(current.title)
+      .setContentText(current.text)
       .setOngoing(true)
       .setSilent(true)
       .setOnlyAlertOnce(true)
@@ -117,14 +142,25 @@ class T3KeepAliveService : Service() {
     return if (appIcon != 0) appIcon else android.R.drawable.stat_notify_sync_noanim
   }
 
+  internal data class State(
+    val title: String = DEFAULT_TITLE,
+    val text: String = DEFAULT_TEXT,
+    val activeCount: Int = 0,
+    val background: Boolean = false,
+  )
+
   companion object {
     const val ACTION_START = "expo.modules.t3liquidglass.action.START_KEEP_ALIVE"
     const val ACTION_STOP = "expo.modules.t3liquidglass.action.STOP_KEEP_ALIVE"
-    const val EXTRA_TITLE = "title"
-    const val EXTRA_SUBTITLE = "subtitle"
     private const val CHANNEL_ID = "t3_connection_keepalive"
     private const val NOTIFICATION_ID = 41_301
     private const val DEFAULT_TITLE = "T3 Code"
-    private const val DEFAULT_SUBTITLE = "Background connection keep-alive active"
+    private const val DEFAULT_TEXT = "Background connection keep-alive active"
+    internal const val IDLE_GRACE_MS = 10 * 60_000L
+
+    /** Written by [T3KeepAliveModule] on the main thread, read by the running service. */
+    @Volatile internal var state = State()
+
+    @Volatile internal var instance: T3KeepAliveService? = null
   }
 }

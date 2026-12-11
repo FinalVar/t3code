@@ -17,9 +17,8 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import {
-  isIgnoringAndroidBatteryOptimizations,
   requestIgnoreAndroidBatteryOptimizations,
-  setAndroidKeepAliveRunning,
+  useAndroidBatteryUnrestricted,
 } from "../../connection/android-keepalive";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -84,20 +83,11 @@ export function SettingsEnvironmentsRouteScreen() {
   const keepAliveEnabled = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.androidBackgroundKeepAliveEnabled !== false
     : true;
-  const [batteryUnrestricted, setBatteryUnrestricted] = useState(() =>
-    isIgnoringAndroidBatteryOptimizations(),
-  );
+  const batteryUnrestricted = useAndroidBatteryUnrestricted();
   const handleKeepAliveChange = (enabled: boolean) => {
-    setAndroidKeepAliveRunning(enabled);
     void saveMobilePreferences.run(appAtomRegistry, {
       androidBackgroundKeepAliveEnabled: enabled,
     });
-  };
-  const handleBatteryOptimizationPress = () => {
-    requestIgnoreAndroidBatteryOptimizations();
-    setTimeout(() => {
-      setBatteryUnrestricted(isIgnoringAndroidBatteryOptimizations());
-    }, 1500);
   };
   async function refreshCloudEnvironments() {
     if (!relaySession || cloudRefreshPendingRef.current) return;
@@ -241,7 +231,7 @@ export function SettingsEnvironmentsRouteScreen() {
               <SettingsSwitchRow
                 icon="wifi"
                 label={gt`Background keep-alive`}
-                subtitle={gt`Uses a silent notification and native 15s WebSocket heartbeat so backgrounded sessions stay connected.`}
+                subtitle={gt`A silent notification keeps connections alive in the background while agents work, and lets go after 10 minutes with none working.`}
                 value={keepAliveEnabled}
                 onValueChange={handleKeepAliveChange}
               />
@@ -250,7 +240,7 @@ export function SettingsEnvironmentsRouteScreen() {
                 label={gt`Battery optimization`}
                 value={batteryUnrestricted ? gt`Unrestricted` : gt`Restricted`}
                 valuePosition="trailing"
-                onPress={handleBatteryOptimizationPress}
+                onPress={requestIgnoreAndroidBatteryOptimizations}
               />
             </SettingsSection>
           </View>
