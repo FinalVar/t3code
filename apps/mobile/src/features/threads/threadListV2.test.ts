@@ -867,7 +867,7 @@ describe("pending mobile thread moves", () => {
     expect(layout(saved, null)).toEqual(["B", "A", "C"]);
   });
 
-  it("moves an active group member down past a later member, then lists new members below", () => {
+  it("keeps an active group together in chat-list order, ignoring a saved move", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;
     const member = (id: string, minute: number) =>
@@ -878,22 +878,22 @@ describe("pending mobile thread moves", () => {
         modelSelection,
         createdAt: `2026-06-01T09:0${minute}:00.000Z`,
       });
-    const rows = [member("A", 1), member("B", 2), member("C", 3)];
-    const ordered = getThreadListV2OrderedSection({ threads: rows, section: "active", now: NOW });
-    const assignments = createThreadMovePlanner({
-      ordered,
-      allThreads: rows,
-      section: "active",
-      reorderableEnvironmentIds: new Set([environmentId]),
-    })(`${environmentId}:B`, "down")!;
-    // The server dates each move, so the move does not drag members created before it.
-    const saved = rows.map((row) => {
-      const moved = assignments.find((a) => a.id === `${row.environmentId}:${row.id}`);
-      return moved ? { ...row, activeOrderKey: moved.orderKey, activeOrderAt: NOW } : row;
+    const loose = makeThread({
+      id: ThreadId.make("X"),
+      title: "X",
+      modelSelection,
+      createdAt: "2026-06-01T09:02:30.000Z",
     });
-    expect(layout(saved, null)).toEqual(["A", "C", "B"]);
+    // Fork: Active sorts itself, so an arrangement saved from another client changes nothing.
+    const rows = [
+      member("A", 1),
+      { ...member("B", 2), activeOrderKey: "zzzz", activeOrderAt: NOW },
+      member("C", 3),
+      loose,
+    ];
+    expect(layout(rows, null)).toEqual(["C", "B", "A", "X"]);
     const later = { ...member("D", 4), createdAt: "2026-06-02T01:00:00.000Z" };
-    expect(layout([...saved, later], null)).toEqual(["A", "C", "B", "D"]);
+    expect(layout([...rows, later], null)).toEqual(["D", "C", "B", "A", "X"]);
   });
 });
 

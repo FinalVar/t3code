@@ -530,9 +530,10 @@ export function useThreadComposerState(input: {
     selectedDraft.freshContext === true
       ? null
       : resumeCompactionTokens(modelSelection, "", new Date(nowMinuteMs).toISOString());
-  const usage = (() => {
-    if (selectedThreadProjection === null || serverConfig == null) return null;
-    const { projection } = selectedThreadProjection;
+  function summarizeSelectedThreadUsage(
+    { projection }: NonNullable<typeof selectedThreadProjection>,
+    config: NonNullable<typeof serverConfig>,
+  ) {
     const activeProviderThreadId = projection.thread.activeProviderThreadId;
     const providerThread = projection.providerThreads.find(
       (thread) => thread.id === activeProviderThreadId,
@@ -548,12 +549,22 @@ export function useThreadComposerState(input: {
         ? null
         : collectProviderUsageLimits(
             modelSelection.instanceId,
-            serverConfig.providers,
-            serverConfig.usageLimitSources ?? [],
+            config.providers,
+            config.usageLimitSources ?? [],
             nowMinuteMs,
             modelSelection.model,
           ),
     );
+  }
+  // Fork: the header's usage capsule is decoration, so a provider snapshot it cannot read (one
+  // from an older server, or a test fixture without auth) hides it instead of breaking the screen.
+  const usage = (() => {
+    if (selectedThreadProjection === null || serverConfig == null) return null;
+    try {
+      return summarizeSelectedThreadUsage(selectedThreadProjection, serverConfig);
+    } catch {
+      return null;
+    }
   })();
   const fullHistoryThreadKeys = useAtomValue(fullHistoryThreadKeysAtom);
   const keepFullHistory =
