@@ -7,6 +7,7 @@ import { View } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
 import { FormattingLocaleContext } from "./formattingLocale";
+import FORK_TRANSLATIONS from "./fork-translations.json";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 
 // Committed catalogs, so forks and offline installs never reach GT's CDN. English is the source.
@@ -28,7 +29,11 @@ const CATALOGS: Readonly<Record<string, () => unknown>> = {
 initializeGT({
   defaultLocale: DEFAULT_LOCALE,
   locales: [...SUPPORTED_LOCALES],
-  loadTranslations: async (locale: string) => CATALOGS[locale]?.() ?? {},
+  // Fork: strings only the fork has live in their own file, so upstream catalogs merge cleanly.
+  loadTranslations: async (locale: string) => ({
+    ...(CATALOGS[locale]?.() as object | undefined),
+    ...(FORK_TRANSLATIONS as Readonly<Record<string, object>>)[locale],
+  }),
 });
 
 export function useLanguagePreference(): string {
