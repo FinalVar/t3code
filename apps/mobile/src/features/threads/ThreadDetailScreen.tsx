@@ -244,6 +244,7 @@ import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
+import { useFeedAtEnd } from "./useFeedAtEnd";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
@@ -630,7 +631,7 @@ function ThreadDetailBody(
     }, COMPOSER_HEIGHT_SETTLE_MS);
   };
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
-  const [isAtEnd, setIsAtEnd] = useState(true);
+  const { isAtEnd, reportIsAtEnd } = useFeedAtEnd();
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
@@ -1752,9 +1753,11 @@ function ThreadDetailBody(
                       layoutVariant={layoutVariant}
                       usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                       onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
-                      onIsAtEndChange={setIsAtEnd}
+                      onIsAtEndChange={reportIsAtEnd}
                       skills={selectedProviderSkills}
-                      onCiteAssistantText={canCiteAssistantText ? handleCiteAssistantText : undefined}
+                      onCiteAssistantText={
+                        canCiteAssistantText ? handleCiteAssistantText : undefined
+                      }
                       onAttachPreviewFile={
                         props.canOperateThread &&
                         !isProviderSubagent &&
