@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 
 export const FORK_GITHUB_REPO = "FinalVar/t3code";
 /** Updated with each published Android fork release tag so the app detects newer releases. */
-export const FORK_RELEASE_TAG = "android-v2.5.0-20261211-1";
+export const FORK_RELEASE_TAG = "android-v2.5.0-20261211-2";
 
 export interface ForkDownloadProgress {
   readonly downloadedBytes: number;

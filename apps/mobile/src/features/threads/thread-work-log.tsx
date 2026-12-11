@@ -111,6 +111,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
   ReduceMotion,
+  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -481,6 +482,17 @@ export function collapsedWorkLogHeight(
   );
 }
 
+/**
+ * Fork: a thought (the brain row) opens by default so its text reads without a tap; any other row
+ * waits for one. A row the user toggled keeps their choice.
+ */
+export function isWorkRowExpanded(
+  expandedRows: Readonly<Record<string, boolean>>,
+  row: Pick<ThreadFeedActivity, "id" | "canExpand" | "workEntry">,
+): boolean {
+  return expandedRows[row.id] ?? (row.canExpand && row.workEntry.itemType === "reasoning");
+}
+
 interface ThreadWorkLogProps {
   readonly continuesWorkLog?: boolean | undefined;
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
@@ -495,8 +507,16 @@ interface ThreadWorkLogProps {
   readonly edgeFadeColor: string;
   readonly themeAppearance: "light" | "dark";
   readonly onCopyRow: (rowId: string, value: string) => void;
-  /** `groupId` is the group a lone call stands in for; it opens and closes with the row. */
-  readonly onToggleRow: (rowId: string, anchorKey: string, groupId?: string) => void;
+  /**
+   * `groupId` is the group a lone call stands in for; it opens and closes with the row.
+   * `expanded` is whether the row shows open now, which a default-open thought needs.
+   */
+  readonly onToggleRow: (
+    rowId: string,
+    anchorKey: string,
+    groupId?: string,
+    expanded?: boolean,
+  ) => void;
   readonly renderImage: MarkdownImageRenderer;
   readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
   readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -509,7 +529,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       row={row}
       anchorKey={props.anchorKey}
       copied={props.copiedRowId === row.id}
-      expanded={props.expandedRows[row.id] ?? false}
+      expanded={isWorkRowExpanded(props.expandedRows, row)}
       environmentId={props.environmentId}
       iconSubtleColor={props.iconSubtleColor}
       onCopyRow={props.onCopyRow}
@@ -580,11 +600,18 @@ function ThreadReasoningGroup(props: {
   readonly edgeFadeColor: string;
   readonly renderReasoning: (text: string) => ReactNode;
 }) {
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollOffset = useSharedValue(0);
   const contentHeight = useSharedValue(0);
   const viewportHeight = useSharedValue(0);
+  // Fork: a thought still streaming in keeps its newest line in view until the user scrolls up.
+  const followEnd = useSharedValue(true);
+  const live = props.activities.some((row) => row.live);
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollOffset.set(event.contentOffset.y);
+    followEnd.set(
+      event.contentOffset.y + event.layoutMeasurement.height >= event.contentSize.height - 8,
+    );
   });
   const bottomFadeStyle = useAnimatedStyle(() => ({
     opacity: Math.min(
@@ -597,6 +624,7 @@ function ThreadReasoningGroup(props: {
   return (
     <View className="ml-7">
       <Animated.ScrollView
+        ref={scrollRef}
         nestedScrollEnabled
         className="max-h-96"
         contentContainerClassName="py-1"
@@ -607,6 +635,7 @@ function ThreadReasoningGroup(props: {
         }}
         onContentSizeChange={(_width, height) => {
           contentHeight.set(height);
+          if (live && followEnd.get()) scrollRef.current?.scrollToEnd({ animated: false });
         }}
       >
         {props.activities.map((row) => (
@@ -627,6 +656,10 @@ function ThreadReasoningGroup(props: {
 const WORK_GROUP_MAINTAIN_SCROLL_AT_END = {
   animated: false,
   on: { dataAppend: true },
+} as const;
+const WORK_GROUP_MAINTAIN_SCROLL_AT_END_LIVE = {
+  animated: false,
+  on: { dataAppend: true, itemLayout: true },
 } as const;
 
 function ThreadWorkGroupList(props: {
@@ -706,8 +739,12 @@ function ThreadWorkGroupList(props: {
       for (const stop of stops) stop();
     };
   }, [handleMetricsChange]);
+  // Fork: while a thought streams in, keep its newest line in view, unless the user scrolled up.
+  const maintainScrollAtEnd = props.activities.some((row) => row.live)
+    ? WORK_GROUP_MAINTAIN_SCROLL_AT_END_LIVE
+    : WORK_GROUP_MAINTAIN_SCROLL_AT_END;
   const getFixedItemSize = (row: ThreadFeedActivity, index: number) =>
-    props.expandedRows[row.id] || props.rowSizing.fixedRowHeight === undefined
+    isWorkRowExpanded(props.expandedRows, row) || props.rowSizing.fixedRowHeight === undefined
       ? undefined
       : props.rowSizing.fixedRowHeight + (index < props.activities.length - 1 ? WORK_ROW_GAP : 0);
   const renderItem = ({ item, index }: { item: ThreadFeedActivity; index: number }) => (
@@ -734,7 +771,7 @@ function ThreadWorkGroupList(props: {
         onReady={handleReady}
         onScroll={handleMetricsChange}
         onLayout={handleMetricsChange}
-        maintainScrollAtEnd={WORK_GROUP_MAINTAIN_SCROLL_AT_END}
+        maintainScrollAtEnd={maintainScrollAtEnd}
         maintainScrollAtEndThreshold={1 / Math.max(1, height)}
         maintainVisibleContentPosition
         nestedScrollEnabled
@@ -1268,12 +1305,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           }
           if (canExpand) {
             void Haptics.selectionAsync();
-            props.onToggleRow(row.id, props.anchorKey, row.groupStandIn?.groupId);
+            props.onToggleRow(row.id, props.anchorKey, row.groupStandIn?.groupId, expanded);
           }
         }}
         onLongPress={() => props.onCopyRow(row.id, row.getCopyText())}
       >
-        {row.live && !expanded ? (
+        {/* Fork: an open thought still shimmers "Thinking" above its streaming text. */}
+        {row.live && (!expanded || reasoning) ? (
           <ShimmeringWorkContent
             environmentId={props.environmentId}
             icon={icon}
@@ -1422,11 +1460,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               </View>
             ))}
           </FilePreviewGallery>
+          {/* Fork: a thought shows whole; its group's list scrolls, so it needs no box of its own. */}
           <ScrollView
             nestedScrollEnabled
             directionalLockEnabled
             showsVerticalScrollIndicator
-            className="max-h-60"
+            scrollEnabled={!reasoning}
+            className={reasoning ? undefined : "max-h-60"}
             contentContainerStyle={{ paddingRight: 8 }}
           >
             {reasoning ? (

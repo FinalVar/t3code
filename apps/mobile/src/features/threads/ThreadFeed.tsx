@@ -285,6 +285,7 @@ import {
 } from "./thread-feed-scroll-position";
 import {
   collapsedWorkLogHeight,
+  isWorkRowExpanded,
   ThreadDisclosureChevron,
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadWorkGroupToggle,
@@ -2072,7 +2073,12 @@ function renderFeedEntry(
     readonly onCopyWorkRow: (rowId: string, value: string) => void;
     readonly onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
     readonly onToggleWorkRow: (rowId: string, anchorKey: string) => void;
-    readonly onToggleToolRow: (rowId: string, anchorKey: string, groupId?: string) => void;
+    readonly onToggleToolRow: (
+      rowId: string,
+      anchorKey: string,
+      groupId?: string,
+      expanded?: boolean,
+    ) => void;
     readonly onToggleUserMessage: (rowId: string, anchorKey: string) => void;
     readonly onToggleTurnFold: (runId: RunId) => void;
     readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -4006,6 +4012,27 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     guestShare,
     m,
   );
+  // Fork: a working group opens by itself once a thought shows in it, so the thinking reads in
+  // full rather than as its four-line preview. Only once: a group the user closed stays closed.
+  const thinkingGroupIds = presentedFeed.flatMap((entry) =>
+    entry.type === "work-toggle" &&
+    entry.live &&
+    entry.thought !== undefined &&
+    expandedWorkGroups[entry.groupId] === undefined
+      ? [entry.groupId]
+      : [],
+  );
+  if (thinkingGroupIds.length > 0) {
+    setInteractionState((current) => {
+      const opened = thinkingGroupIds.filter(
+        (groupId) => current.expandedWorkGroups[groupId] === undefined,
+      );
+      if (opened.length === 0) return current;
+      const expandedWorkGroups = { ...current.expandedWorkGroups };
+      for (const groupId of opened) expandedWorkGroups[groupId] = true;
+      return { ...current, expandedWorkGroups };
+    });
+  }
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
   const jumpRunId =
@@ -4484,9 +4511,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   // Lone rows share their group's disclosure state so opened details survive a second call joining.
-  const toggleWorkRow = (rowId: string, groupId?: string) => {
+  // `wasExpanded` is what the row showed, so a thought that opens by default closes on first tap.
+  const toggleWorkRow = (rowId: string, groupId?: string, wasExpanded?: boolean) => {
     setInteractionState((current) => {
-      const expanded = !(current.expandedWorkRows[rowId] ?? false);
+      const expanded = !(current.expandedWorkRows[rowId] ?? wasExpanded ?? false);
       return {
         ...current,
         expandedWorkRows: { ...current.expandedWorkRows, [rowId]: expanded },
@@ -4502,9 +4530,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     toggleWorkRow(rowId);
   };
 
-  const onToggleToolRow = (rowId: string, anchorKey: string, groupId?: string) => {
+  const onToggleToolRow = (
+    rowId: string,
+    anchorKey: string,
+    groupId?: string,
+    expanded?: boolean,
+  ) => {
     preserveDisclosurePosition(anchorKey, true);
-    toggleWorkRow(rowId, groupId);
+    toggleWorkRow(rowId, groupId, expanded);
   };
 
   const onToggleUserMessage = (rowId: string, anchorKey: string) => {
@@ -4577,7 +4610,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           return undefined;
         }
         return entry.activities.some(
-          (activity) => activity.prominent || expandedWorkRows[activity.id],
+          (activity) => activity.prominent || isWorkRowExpanded(expandedWorkRows, activity),
         )
           ? undefined
           : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
