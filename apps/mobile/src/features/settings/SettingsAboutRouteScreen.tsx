@@ -4,6 +4,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -71,11 +72,12 @@ function AppSettingsSection() {
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
   const forkSelfUpdate = isForkSelfUpdateAvailable();
-  const versionLabel = forkSelfUpdate
-    ? FORK_RELEASE_TAG.replace(/^android-/, "")
-    : variantLabel
-      ? `${versionWithBuild} · ${variantLabel}`
-      : versionWithBuild;
+  const versionLabel =
+    forkSelfUpdate && FORK_RELEASE_TAG
+      ? FORK_RELEASE_TAG.replace(/^android-/, "")
+      : variantLabel
+        ? `${versionWithBuild} · ${variantLabel}`
+        : versionWithBuild;
   const updateCheckAvailable = forkSelfUpdate || isAppUpdateCheckAvailable();
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
@@ -227,12 +229,11 @@ async function performForkUpdate(options: {
       return;
     }
     options.onState("ready");
-    const sizeMb =
-      release.sizeBytes > 0 ? ` (${(release.sizeBytes / (1024 * 1024)).toFixed(1)} MB)` : "";
+    const { tag, apk } = release.manifest;
     const confirmed = await new Promise<boolean>((resolve) => {
       Dialog.confirm({
         title: options.confirmTitle,
-        message: `${release.tag}${sizeMb}`,
+        message: `${tag} · ${formatBytes(apk.size)}`,
         confirmText: options.confirmButton,
         onConfirm: () => resolve(true),
         onCancel: () => resolve(false),

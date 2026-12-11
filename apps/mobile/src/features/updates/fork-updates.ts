@@ -1,9 +1,29 @@
 import { requireOptionalNativeModule } from "expo";
+import * as Application from "expo-application";
+import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import {
+  FORK_RELEASE_MANIFEST_NAME,
+  parseForkReleaseManifest,
+  type ForkReleaseManifest,
+} from "./fork-release";
+
 export const FORK_GITHUB_REPO = "FinalVar/t3code";
-/** Updated with each published Android fork release tag so the app detects newer releases. */
-export const FORK_RELEASE_TAG = "android-v2.5.0-20261211-2";
+
+/** The release this build came from, set by the release script; null in local dev builds. */
+export const FORK_RELEASE_TAG: string | null =
+  (Constants.expoConfig?.extra?.forkReleaseTag as string | null | undefined) ?? null;
+
+const MANIFEST_TIMEOUT_MS = 10_000;
+
+// GitHub first; the mirrors only relay github.com, so a forged manifest or APK from one still has
+// to pass the checksum and the native signing check before anything installs.
+const DOWNLOAD_MIRRORS: ReadonlyArray<(url: string) => string> = [
+  (url) => url,
+  (url) => `https://gh-proxy.com/${url}`,
+  (url) => `https://ghfast.top/${url}`,
+];
 
 export interface ForkDownloadProgress {
   readonly downloadedBytes: number;
@@ -13,18 +33,13 @@ export interface ForkDownloadProgress {
 }
 
 export interface ForkReleaseInfo {
-  readonly tag: string;
-  readonly name: string;
-  readonly assetName: string;
-  readonly sizeBytes: number;
-  readonly downloadUrl: string;
-  readonly sha256: string | null;
+  readonly manifest: ForkReleaseManifest;
   readonly isNewer: boolean;
 }
 
 interface NativeSelfUpdateModule {
   hasRoot(): Promise<boolean>;
-  downloadApk(urls: string[], expectedSha256: string | null): Promise<string>;
+  downloadApk(urls: string[], expectedSha256: string): Promise<string>;
   /** Silent `pm install` through su, then relaunch. Rejects when root is missing or pm fails. */
   installAndRestart(apkPath: string): Promise<boolean>;
   /** The system installer's confirm screen. Rejects with ERR_INSTALL_CANCELLED when backed out of. */
@@ -44,51 +59,42 @@ export function isForkSelfUpdateAvailable(): boolean {
   return Platform.OS === "android" && nativeUpdater !== null;
 }
 
-interface GitHubReleasePayload {
-  readonly tag_name?: string;
-  readonly name?: string;
-  readonly body?: string;
-  readonly assets?: ReadonlyArray<{
-    readonly name?: string;
-    readonly size?: number;
-    readonly browser_download_url?: string;
-  }>;
+/** The installed build's versionCode; 0 when unknown, so any release counts as newer. */
+export function installedVersionCode(): number {
+  const parsed = Number(Application.nativeBuildVersion);
+  return Number.isSafeInteger(parsed) ? parsed : 0;
 }
 
-function parseSha256FromNotes(body: string | undefined): string | null {
-  if (!body) return null;
-  const match = body.match(/SHA-?256[^\da-fA-F]*([0-9a-fA-F]{64})/i);
-  return match?.[1]?.toLowerCase() ?? null;
+async function fetchManifest(url: string): Promise<ForkReleaseManifest> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return parseForkReleaseManifest(await response.json());
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function checkForkRelease(): Promise<ForkReleaseInfo> {
-  const response = await fetch(`https://api.github.com/repos/${FORK_GITHUB_REPO}/releases/latest`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-    },
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub Release API HTTP ${response.status}`);
+  const manifestUrl = `https://github.com/${FORK_GITHUB_REPO}/releases/latest/download/${FORK_RELEASE_MANIFEST_NAME}`;
+  const failures: string[] = [];
+  for (const mirror of DOWNLOAD_MIRRORS) {
+    const url = mirror(manifestUrl);
+    try {
+      const manifest = await fetchManifest(url);
+      return { manifest, isNewer: manifest.versionCode > installedVersionCode() };
+    } catch (error) {
+      failures.push(
+        `${new URL(url).host}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
-  const payload = (await response.json()) as GitHubReleasePayload;
-  const tag = payload.tag_name?.trim();
-  if (!tag) throw new Error("Latest release has no tag");
-  const assets = payload.assets ?? [];
-  const apk =
-    assets.find((a) => a.name?.includes("arm64") && a.name.endsWith(".apk")) ??
-    assets.find((a) => a.name?.endsWith(".apk"));
-  if (!apk?.browser_download_url || !apk.name) {
-    throw new Error(`Release ${tag} has no APK asset`);
-  }
-  return {
-    tag,
-    name: payload.name?.trim() || tag,
-    assetName: apk.name,
-    sizeBytes: apk.size ?? 0,
-    downloadUrl: apk.browser_download_url,
-    sha256: parseSha256FromNotes(payload.body),
-    isNewer: tag !== FORK_RELEASE_TAG,
-  };
+  throw new Error(`Could not check for updates (${failures.join("; ")})`);
 }
 
 export async function downloadAndInstallForkRelease(
@@ -107,13 +113,11 @@ export async function downloadAndInstallForkRelease(
   const sub = nativeUpdater.addListener("onDownloadProgress", onProgress);
   let apkPath: string;
   try {
-    // Direct first (fast over proxy/MeuBox with 6 parallel Range streams), then mirror fallbacks.
-    const urls = [
-      release.downloadUrl,
-      `https://gh-proxy.com/${release.downloadUrl}`,
-      `https://ghfast.top/${release.downloadUrl}`,
-    ];
-    apkPath = await nativeUpdater.downloadApk(urls, release.sha256);
+    const { apk } = release.manifest;
+    apkPath = await nativeUpdater.downloadApk(
+      DOWNLOAD_MIRRORS.map((mirror) => mirror(apk.url)),
+      apk.sha256,
+    );
   } finally {
     sub.remove();
   }

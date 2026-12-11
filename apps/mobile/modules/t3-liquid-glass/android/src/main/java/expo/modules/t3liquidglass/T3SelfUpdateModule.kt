@@ -5,12 +5,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.core.content.pm.PackageInfoCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -33,6 +36,7 @@ private const val MIN_PARALLEL_BYTES = 2L * 1024L * 1024L
 // How long a detached root `pm install` may take before the system installer takes over.
 private const val ROOT_INSTALL_TIMEOUT_MS = 180_000L
 private const val ROOT_RESULT_FILE = "t3code-self-update.result"
+private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
 
 class T3SelfUpdateModule : Module() {
   /** Runs when the user comes back from granting (or not) "install unknown apps". */
@@ -83,11 +87,14 @@ class T3SelfUpdateModule : Module() {
       checkSuAvailable()
     }
 
-    AsyncFunction("downloadApk") { urls: List<String>, expectedSha256: String? ->
+    AsyncFunction("downloadApk") { urls: List<String>, expectedSha256: String ->
       val context = appContext.reactContext
         ?: throw IllegalStateException("React context unavailable")
       val candidates = urls.map { it.trim() }.filter { it.isNotEmpty() }
       if (candidates.isEmpty()) throw IllegalArgumentException("No download URLs provided")
+      // Mirrors relay the APK, so nothing installs without the checksum the release published.
+      val expected = expectedSha256.trim().lowercase()
+      if (!SHA256_HEX.matches(expected)) throw IllegalArgumentException("Release has no valid SHA-256")
 
       val targetFile = File(context.cacheDir, "t3code-self-update.apk")
       val tempFile = File(context.cacheDir, "t3code-self-update.apk.part")
@@ -97,15 +104,12 @@ class T3SelfUpdateModule : Module() {
         try {
           if (tempFile.exists()) tempFile.delete()
           downloadWithFallback(candidate, tempFile)
-          val normalizedExpected = expectedSha256?.trim()?.lowercase()?.takeIf { it.length == 64 }
-          if (normalizedExpected != null) {
-            val actual = sha256Hex(tempFile)
-            if (actual != normalizedExpected) {
-              tempFile.delete()
-              throw IllegalStateException(
-                "APK checksum mismatch (expected ${normalizedExpected.take(12)}, got ${actual.take(12)})"
-              )
-            }
+          val actual = sha256Hex(tempFile)
+          if (actual != expected) {
+            tempFile.delete()
+            throw IllegalStateException(
+              "APK checksum mismatch (expected ${expected.take(12)}, got ${actual.take(12)})"
+            )
           }
           if (targetFile.exists()) targetFile.delete()
           if (!tempFile.renameTo(targetFile)) {
@@ -128,6 +132,7 @@ class T3SelfUpdateModule : Module() {
         ?: throw IllegalStateException("React context unavailable")
       val apkFile = requireApk(apkPath)
       runInBackground("T3SelfUpdate-root", promise, "ERR_ROOT_INSTALL") {
+        verifyUpdateApk(context, apkFile)
         installWithRoot(context, apkFile)
         promise.resolve(true)
       }
@@ -140,6 +145,7 @@ class T3SelfUpdateModule : Module() {
         ?: throw IllegalStateException("React context unavailable")
       val apkFile = requireApk(apkPath)
       runInBackground("T3SelfUpdate-system", promise, "ERR_INSTALL") {
+        verifyUpdateApk(context, apkFile)
         installWithSystem(context, apkFile, promise)
       }
     }
@@ -152,6 +158,61 @@ class T3SelfUpdateModule : Module() {
     }
     return apkFile
   }
+
+  /**
+   * Refuses an APK that is not a newer build of this app signed by its key (or a key it rotated
+   * to). The system checks the signature too, but this fails before root or the installer opens.
+   */
+  private fun verifyUpdateApk(context: Context, apkFile: File) {
+    val pm = context.packageManager
+    val archive = archivePackageInfo(pm, apkFile)
+      ?: throw IllegalStateException("The download is not a valid APK")
+    if (archive.packageName != context.packageName) {
+      throw IllegalStateException("The APK is for ${archive.packageName}, not this app")
+    }
+    val installed = installedPackageInfo(pm, context.packageName)
+    val installedVersion = PackageInfoCompat.getLongVersionCode(installed)
+    val archiveVersion = PackageInfoCompat.getLongVersionCode(archive)
+    if (archiveVersion <= installedVersion) {
+      throw IllegalStateException("The APK ($archiveVersion) is not newer than this build ($installedVersion)")
+    }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    val installedSigners = installed.signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray().toList() }
+    val archiveInfo = archive.signingInfo ?: throw IllegalStateException("The APK is not signed")
+    val archiveCertificates =
+      (if (archiveInfo.hasMultipleSigners()) archiveInfo.apkContentsSigners else archiveInfo.signingCertificateHistory)
+        .orEmpty()
+        .map { it.toByteArray().toList() }
+    if (installedSigners.isEmpty() || !archiveCertificates.containsAll(installedSigners)) {
+      throw IllegalStateException("The APK is not signed by this app's key")
+    }
+  }
+
+  private fun archivePackageInfo(pm: PackageManager, apkFile: File): PackageInfo? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      pm.getPackageArchiveInfo(
+        apkFile.absolutePath,
+        PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+      )
+    } else {
+      @Suppress("DEPRECATION")
+      pm.getPackageArchiveInfo(apkFile.absolutePath, signingFlags())
+    }
+
+  private fun installedPackageInfo(pm: PackageManager, packageName: String): PackageInfo =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      pm.getPackageInfo(
+        packageName,
+        PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+      )
+    } else {
+      @Suppress("DEPRECATION")
+      pm.getPackageInfo(packageName, signingFlags())
+    }
+
+  @Suppress("DEPRECATION")
+  private fun signingFlags(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
   // Installs wait minutes at most; keep them off the shared module queue.
   private fun runInBackground(name: String, promise: Promise, errorCode: String, block: () -> Unit) {
@@ -185,22 +246,22 @@ class T3SelfUpdateModule : Module() {
 
     // Run pm install + relaunch in a detached root session so killing this app process mid-install
     // does not abort it. The exit code and pm's last words land in the app's cache for us to read.
-    val result = resultFile.absolutePath
-    val script = buildString {
-      append("setsid sh -c '")
+    // The inner script is quoted once more as a whole for `sh -c`.
+    val log = "/data/local/tmp/t3code-self-update.log"
+    val inner = buildString {
       append("sleep 0.3; ")
-      append("pm install -r -d $tmpApk >/data/local/tmp/t3code-self-update.log 2>&1; ")
+      append("pm install -r $tmpApk >$log 2>&1; ")
       append("rc=\$?; ")
       append("rm -f $tmpApk; ")
-      append("{ echo \$rc; tail -n 3 /data/local/tmp/t3code-self-update.log; } >$result; ")
-      append("chmod 644 $result; ")
+      append("{ echo \$rc; tail -n 3 $log; } >${shellQuote(resultFile.absolutePath)}; ")
+      append("chmod 644 ${shellQuote(resultFile.absolutePath)}; ")
       append("if [ \"\$rc\" -eq 0 ]; then ")
       append("sleep 0.5; ")
-      append("am start -n $pkg/.MainActivity >/dev/null 2>&1 || ")
+      append("am start -n ${shellQuote("$pkg/.MainActivity")} >/dev/null 2>&1 || ")
       append("monkey -p $quotedPkg -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; ")
       append("fi")
-      append("' </dev/null >/dev/null 2>&1 &")
     }
+    val script = "setsid sh -c ${shellQuote(inner)} </dev/null >/dev/null 2>&1 &"
     val launchResult = runSu(script, 10_000)
     if (launchResult.exitCode != 0) {
       throw IllegalStateException("Failed to launch root installer: ${launchResult.output.ifBlank { "exit ${launchResult.exitCode}" }}")
