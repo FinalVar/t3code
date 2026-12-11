@@ -1,0 +1,75 @@
+# Android fork 维护说明
+
+这个 fork（FinalVar/t3code）只发 Android arm64 APK，包名 `com.t3tools.t3code.dev`，在上游
+pingdotgg/t3code 之上改了 `apps/mobile` 和少量共享代码。这里记的是从代码里看不出来、做错了代价大的事。
+
+## 发版
+
+一个脚本，PC 和 GitHub Actions 都用它：`apps/mobile/scripts/fork-android-release.ts`。
+它定 tag、prebuild、Gradle 构建、用私钥重签、核对签名和 versionCode、写 `latest.json` 和发布说明，
+加 `--publish` 时再建 GitHub Release（HEAD 必须已推到 origin）。
+
+PC（PowerShell）：
+
+```powershell
+. C:\Users\x\dev\scratch\t3\t3env.ps1
+. C:\Users\x\dev\keys\t3code-fork\signing-env.ps1
+$env:T3CODE_GRADLE_INIT_SCRIPT = 'C:\Users\x\dev\gradle-mirrors.gradle'
+node apps/mobile/scripts/fork-android-release.ts --notes notes.md --publish
+```
+
+不带 `--notes` 时，说明里列出上次发版以来 mobile 相关的提交标题。产物在
+`apps/mobile/build/fork-release/<tag>/`。
+
+Actions：`Fork Android release` 工作流，手动触发，可填说明。
+
+### 版本号
+
+- tag：`android-v<版本>-<YYYYMMDD>-<n>`，日期按北京时间，`n` 是当天第几个版本（脚本查远端已有 tag 自动加一）。
+- versionCode：`YYYYMMDD * 100 + n`，由 `app.config.ts` 从环境变量 `T3CODE_FORK_RELEASE_TAG` 算出，
+  所以新版本一定比旧版本大，系统也会拒绝装回旧版。不要再手改代码里的版本常量。
+
+## 签名（重要）
+
+2026-12-11 之前的版本都用 React Native 模板里公开的 debug 证书签名，任何人都能签出能覆盖安装的 APK。
+之后改为 fork 自己的私钥，并用 APK 签名 v3 的密钥轮换（lineage）让旧安装直接升级、数据保留：
+
+- 私钥、密码、lineage 在 PC 的 `C:\Users\x\dev\keys\t3code-fork\`（`release.p12`、`signing-env.ps1`、
+  `lineage.bin`、`old-debug.keystore`）。**这个目录必须另外备份**：私钥丢了，以后的版本就无法覆盖安装，只能卸载重装。
+- lineage 里旧 debug 证书只保留“沿用已安装数据”和“签名权限”两项（app 自己声明了签名级权限，
+  少了后者覆盖升级会被拒）；回滚、共享 UID、认证都关了，所以拿公开 debug 证书签的 APK 装不上新版本
+  （模拟器上实测：`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。
+- 每次签名都要带 lineage（脚本会做）：v1/v2 用旧 debug 证书，v3 用新私钥，轮换从 Android 9 起生效。
+- Actions 需要的 secrets：`T3CODE_ANDROID_SIGNING_STORE_BASE64`（release.p12 的 base64）、
+  `T3CODE_ANDROID_SIGNING_STORE_PASSWORD`、`T3CODE_ANDROID_SIGNING_LINEAGE_BASE64`。
+
+## 应用内更新
+
+`src/features/updates/fork-updates.ts` 读最新 Release 的 `latest.json`（先 GitHub，失败再走 gh-proxy.com、
+ghfast.top 镜像），按 versionCode 判断有没有新版本，下载时校验 `latest.json` 里的 SHA-256。
+原生端安装前还会核对：包名相同、versionCode 更大、签名证书在本机已装版本的证书链里。
+镜像只是转发，校验不过的东西装不上。
+
+2026-12-11 之前的旧版本靠解析 Release 说明里的 `SHA-256: <hex>` 更新，所以脚本生成的说明里这一行要保留、并且排在最前面。
+
+## 合并上游
+
+```bash
+git fetch upstream && git merge upstream/main
+```
+
+- `src/i18n/translations/*.json` 冲突时一律取上游（`git checkout --theirs`）。fork 自己的文案放在
+  `src/i18n/fork-translations.json`，运行时合并。加了或改了 fork 的 UI 文案后，在 `apps/mobile` 跑
+  `node scripts/fork-i18n.ts` 列出缺哪些翻译（它会临时跑 `gt generate`，再把 en.json 还原成上游的）。
+- 共享包（`packages/*`）尽量不改。fork 的列表排序在 `features/threads/threadListV2.ts`
+  的 `sortActiveThreadsForList`，不要再去改 client-runtime 的 Active 排序。
+- 合并后在 PC 跑 typecheck 和 mobile 测试。PC 上有几处与 fork 无关的固定失败：
+  `checkout-new-task-branch`（Windows 换行）、`utf16-to-utf8`（没有 bash）、client-runtime 的
+  `threadSnoozed`（中文星期名）、`ThreadMarkdownImage` 在 `T3_MOBILE_TEST_PLATFORM=android` 下。
+
+## fork 的主要改动在哪
+
+- 原生模块 `modules/t3-liquid-glass`：液态玻璃、按压效果、后台保活服务、自更新。
+- 设置：外观 → 液态玻璃（完整 / 减弱 / 关闭）；对话 → 触感反馈（Android 默认关）；
+  环境 → 后台保活（有 agent 在跑时保持连接，后台闲置 10 分钟后自动停止）。
+- 手机上没有底部标签栏和新建悬浮按钮，新建在顶栏，设置从品牌标题进。
