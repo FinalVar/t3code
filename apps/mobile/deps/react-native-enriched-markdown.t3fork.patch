@@ -1,0 +1,105 @@
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt b/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
+--- a/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
+@@ -1262,6 +1262,17 @@
+       slots,
+       fitsWiderWidths = hugged != null,
+     )
++    // T3 fork: once settled, the shadow node takes the height the segments laid out at
++    // (MeasurementStore.correctSplitHeight), not the measure pass's estimate of it.
++    if (!streaming && slots.isEmpty() && hugged == null && MeasurementStore.correctSplitHeight(id, contentWidth, contentHeight)) {
++      post {
++        stateWrapper?.let {
++          val state = Arguments.createMap()
++          state.putInt("forceHeightRecalculationCounter", ++forceHeightRecalculationCounter)
++          it.updateState(state)
++        }
++      }
++    }
+   }
+ 
+   // Narrower than it was measured at, with only text that lays out as at any wider width: the
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
+--- a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
+@@ -201,6 +201,43 @@
+ 
+   private val lastMeasured = ConcurrentHashMap<Int, Measured>()
+ 
++  // T3 fork: what a segmented document's view actually laid its segments out at. The measure pass
++  // sizes text segments with StaticLayouts of its own, which can wrap a line differently from the
++  // views that draw them (a OnePlus CJK font under useBoundsForWidth: one line more, so a blank line
++  // under the message). Once the view laid out at the width and props a measure answered, later
++  // measures take the view's height ([correctSplitHeight]).
++  private data class SplitMeasured(
++    val widthPx: Float,
++    val propsHash: Int,
++    val size: Long,
++  )
++
++  private val lastSplitMeasured = ConcurrentHashMap<Int, SplitMeasured>()
++  private val laidOutSplitSizes = ConcurrentHashMap<Int, SplitMeasured>()
++
++  /**
++   * T3 fork: records the height a segmented view laid out at the width the last measure answered.
++   * True when that differs from the size measures now return, so the view should ask for its height
++   * again.
++   */
++  fun correctSplitHeight(
++    id: Int,
++    widthPx: Float,
++    laidOutHeightPx: Float,
++  ): Boolean {
++    val measured = lastSplitMeasured[id] ?: return false
++    if (abs(measured.widthPx - widthPx) >= 1f) return false
++    val laidOutHeight = PixelUtil.toDIPFromPixel(laidOutHeightPx)
++    val current = laidOutSplitSizes[id]?.takeIf { it.widthPx == measured.widthPx && it.propsHash == measured.propsHash }
++    val answered = current?.size ?: measured.size
++    if (abs(YogaMeasureOutput.getHeight(answered) - laidOutHeight) < 0.5f) return false
++    val corrected =
++      SplitMeasured(measured.widthPx, measured.propsHash, YogaMeasureOutput.make(YogaMeasureOutput.getWidth(measured.size), laidOutHeight))
++    laidOutSplitSizes[id] = corrected
++    data[id]?.let { data[id] = it.copy(cachedSize = corrected.size) }
++    return true
++  }
++
+   private fun resolveFontScalingSettings(
+     viewId: Int?,
+     config: MeasureConfig,
+@@ -451,6 +488,8 @@
+ 
+   fun release(id: Int) {
+     data.remove(id)
++    lastSplitMeasured.remove(id)
++    laidOutSplitSizes.remove(id)
+     laidOutSizes.remove(id)
+     laidOutLines.remove(id)
+     streamMeasures.remove(id)
+@@ -474,6 +513,7 @@
+   fun invalidate(id: Int) {
+     data.remove(id)
+     lastMeasured.remove(id)
++    laidOutSplitSizes.remove(id)
+   }
+ 
+   // The content changed size without new markdown (an image loaded or failed, a code block wrapped).
+@@ -1109,6 +1149,11 @@
+         ) + density.hashCode()
+       ) + blockSlotIds.hashCode()
+ 
++    // T3 fork: the height the view laid these props out at, at this width ([correctSplitHeight]).
++    if (!isStreaming && id != null && blockSlotIds.isEmpty()) {
++      laidOutSplitSizes[id]?.takeIf { abs(it.widthPx - width) < 1f && it.propsHash == propsHash }?.let { return it.size }
++    }
++
+     // Streaming shortcut: reuse cached size when the prepared content and
+     // width are unchanged. When it changes (e.g. a table becomes complete),
+     // the hash differs and we fall through to full measure.
+@@ -1191,6 +1236,7 @@
+       val measuredWidthDip = PixelUtil.toDIPFromPixel(maxContentWidthPx).coerceAtMost(PixelUtil.toDIPFromPixel(width))
+       val result = YogaMeasureOutput.make(measuredWidthDip, totalHeightDip)
+ 
++      if (id != null) lastSplitMeasured[id] = SplitMeasured(width, propsHash, result)
+       if (id != null) {
+         data[id] = MeasurementParams(width, result, null, PaintParams(Typeface.DEFAULT, fontSize), propsHash)
+       }
