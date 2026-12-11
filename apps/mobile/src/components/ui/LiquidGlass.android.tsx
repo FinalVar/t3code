@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Hct } from "@material/material-color-utilities";
+import { AsyncResult } from "effect/reactivity";
 import { requireNativeView } from "expo";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import {
@@ -10,6 +12,8 @@ import {
 } from "react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import type { AndroidGlassEffect } from "../../persistence/mobile-preferences";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import type { GlassPressProps, LiquidGlassProps, LiquidGlassVariant } from "./LiquidGlass.types";
 
 interface NativeGlassProps extends ViewProps {
@@ -80,8 +84,17 @@ export function OverlayGlassScope(props: {
   );
 }
 
+/** Settings → Appearance: full glass, a plain frost, or solid bars that sample nothing. */
+function useGlassEffect(): AndroidGlassEffect {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  return AsyncResult.isSuccess(preferences)
+    ? (preferences.value.androidGlassEffect ?? "full")
+    : "full";
+}
+
 /** The content glass in the enclosing scope shows through. Glass inside it gets no backdrop. */
 export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactNode }) {
+  const glassOff = useGlassEffect() === "off";
   const setTag = use(GlassScopeContext)?.setTag;
   const { children, ...rest } = props;
   const targetRef = useCallback(
@@ -92,7 +105,8 @@ export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactN
     },
     [setTag],
   );
-  if (!setTag) return <View {...rest}>{children}</View>;
+  // With glass off nothing samples the content, so it is not recorded for them either.
+  if (!setTag || glassOff) return <View {...rest}>{children}</View>;
   return (
     <NativeGlassTarget {...rest} collapsable={false} ref={targetRef}>
       <GlassScopeContext value={null}>{children}</GlassScopeContext>
@@ -148,6 +162,11 @@ const FLAT = {
   hairlineSide: 0,
   dispersion: 0,
 };
+
+/** Reduced glass: the frost and tint stay, the lens (bent edges, rim light, colour split) goes. */
+function calmLook(look: GlassLook): GlassLook {
+  return { ...look, refraction: 0, bevel: 0, dispersion: 0, rim: 0, rimAdded: 0, rimTail: 0 };
+}
 
 /** prism_ui's `LiquidGlassStyle.regular`, `.pill` and `.menu`, fitted to iOS 27. */
 function glassLook(variant: LiquidGlassVariant, dark: boolean, card: string): GlassLook {
@@ -231,13 +250,17 @@ export function LiquidGlass({
   const { themeVariables, themeAppearance } = useAppearancePreferences();
   const isDark = themeAppearance === "dark";
   const cardColor = themeVariables["--color-card"];
-  const look = useMemo(() => glassLook(variant, isDark, cardColor), [variant, isDark, cardColor]);
+  const effect = useGlassEffect();
+  const look = useMemo(() => {
+    const full = glassLook(variant, isDark, cardColor);
+    return effect === "reduced" ? calmLook(full) : full;
+  }, [variant, isDark, cardColor, effect]);
   return (
     <NativeGlass
       {...props}
       {...look}
       collapsable={false}
-      targetTag={scope?.tag ?? null}
+      targetTag={effect === "off" ? null : (scope?.tag ?? null)}
       cornerRadius={cornerRadius}
       fallbackColor={colorNumber(fallbackColor ?? themeVariables["--color-glass-fallback"])}
       shadowOpacity={shadowOpacity}
@@ -250,7 +273,8 @@ export function LiquidGlass({
  * FlClash's ElasticPress does. It only watches touches, so buttons inside still get them.
  */
 export function GlassPress({ enabled = true, ...props }: GlassPressProps) {
-  return <NativeGlassPress {...props} collapsable={false} enabled={enabled} />;
+  const effect = useGlassEffect();
+  return <NativeGlassPress {...props} collapsable={false} enabled={enabled && effect === "full"} />;
 }
 
 export function useHasLiquidGlass() {

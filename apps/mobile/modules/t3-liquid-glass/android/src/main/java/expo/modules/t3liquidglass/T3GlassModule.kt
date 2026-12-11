@@ -159,8 +159,8 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.PLUS }
-  private val glowStops = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-  private val glowColors = IntArray(5)
+  private val glowMatrix = Matrix()
+  private val glowShader by lazy { newGlowShader() }
   private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
   }
@@ -497,12 +497,12 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     val reach = max(height / sqrt(2f) * (1f + if (pressing) 0f else 3f * (1f - press)), 1f)
     val cx = if (touchX.isNaN()) width / 2f else touchX
     val cy = if (touchY.isNaN()) height / 2f else touchY
-    for (index in glowStops.indices) {
-      val d = glowStops[index] * 2.5f
-      val alpha = (strength * exp(-(d * d)) * 255f).toInt().coerceIn(0, 255)
-      glowColors[index] = Color.argb(alpha, 255, 255, 255)
-    }
-    glowPaint.shader = RadialGradient(cx, cy, reach * 2.5f, glowColors, glowStops, Shader.TileMode.CLAMP)
+    // One unit gradient, placed and scaled per frame, its strength carried by the paint's alpha.
+    glowMatrix.setScale(reach * 2.5f, reach * 2.5f)
+    glowMatrix.postTranslate(cx, cy)
+    glowShader.setLocalMatrix(glowMatrix)
+    glowPaint.shader = glowShader
+    glowPaint.alpha = (strength * 255f).toInt().coerceIn(0, 255)
     val save = canvas.save()
     canvas.clipPath(outline)
     canvas.drawRect(rect, glowPaint)
@@ -515,6 +515,16 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     val dy = 3f * density
     shadowPaint.color = Color.argb((glass.shadowOpacity * 255).toInt().coerceIn(0, 255), 0, 0, 0)
     if (shadowPaint.maskFilter == null) shadowPaint.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+    // The pane is see-through, so the shadow must stay off it. Clipping the pane out costs nothing;
+    // clearing it from an offscreen layer cost a layer per glass view every frame.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val save = canvas.save()
+      canvas.clipOutPath(outline)
+      canvas.translate(0f, dy)
+      canvas.drawRoundRect(rect, radius, radius, shadowPaint)
+      canvas.restoreToCount(save)
+      return
+    }
     val save = canvas.saveLayer(-blur * 2, -blur * 2, width + blur * 2, height + blur * 2 + dy, null)
     canvas.translate(0f, dy)
     canvas.drawRoundRect(rect, radius, radius, shadowPaint)
@@ -525,5 +535,14 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
 
   private companion object {
     const val HAZE_SCALE = 0.5f
+
+    // FlClash lights a pressed pane brightest at the finger, falling off as exp(-d²) over 2.5 reaches.
+    private val GLOW_STOPS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+    private val GLOW_COLORS = IntArray(GLOW_STOPS.size) { index ->
+      val d = GLOW_STOPS[index] * 2.5f
+      Color.argb((exp(-(d * d)) * 255f).toInt().coerceIn(0, 255), 255, 255, 255)
+    }
+
+    fun newGlowShader() = RadialGradient(0f, 0f, 1f, GLOW_COLORS, GLOW_STOPS, Shader.TileMode.CLAMP)
   }
 }

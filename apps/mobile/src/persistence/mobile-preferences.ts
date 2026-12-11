@@ -126,6 +126,9 @@ const ThreadProject = Schema.Struct({
 });
 const isThreadProject = Schema.is(ThreadProject);
 
+export const ANDROID_GLASS_EFFECTS = ["full", "reduced", "off"] as const;
+export type AndroidGlassEffect = (typeof ANDROID_GLASS_EFFECTS)[number];
+
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
   readonly navigationTabOrder?: readonly string[];
@@ -142,6 +145,8 @@ export interface Preferences {
   readonly androidBackgroundKeepAliveEnabled?: boolean;
   /** Android fork: vibration on taps and actions. Unset means off. */
   readonly androidHapticsEnabled?: boolean;
+  /** Android fork: how much liquid glass the floating bars and menus draw. Unset means full. */
+  readonly androidGlassEffect?: AndroidGlassEffect;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -257,6 +262,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     liveActivitiesEnabled?: boolean;
     androidBackgroundKeepAliveEnabled?: boolean;
     androidHapticsEnabled?: boolean;
+    androidGlassEffect?: AndroidGlassEffect;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -347,6 +353,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.androidHapticsEnabled === "boolean") {
     preferences.androidHapticsEnabled = parsed.androidHapticsEnabled;
+  }
+  if (
+    typeof parsed.androidGlassEffect === "string" &&
+    (ANDROID_GLASS_EFFECTS as readonly string[]).includes(parsed.androidGlassEffect)
+  ) {
+    preferences.androidGlassEffect = parsed.androidGlassEffect;
   }
   if (
     typeof parsed.themeId === "string" &&
