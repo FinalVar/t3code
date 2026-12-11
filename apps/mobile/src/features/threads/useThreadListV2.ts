@@ -193,20 +193,21 @@ export function useThreadListV2(input: {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
-  const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
+  // Fork: Active always sorts itself (see sortActiveThreadsForList), so its rows never move by hand.
+  const activeReorderDisabled = true;
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
   );
-  // A thread can stop working when the threads change, or when its exit grace expires.
+  // A thread can stop working when the threads change, or when its exit grace expires. Observed
+  // without the Working section too, so a run handing off to its continuation keeps its row put.
   const inboxVersion = useSyncExternalStore(
     threadListInboxReturns.subscribe,
     threadListInboxReturns.getSnapshot,
   );
   const inbox = useMemo(
-    () =>
-      observeInbox(workingShelfEnabled && projectFolders === null ? threads : null, inboxVersion),
-    [threads, workingShelfEnabled, projectFolders, inboxVersion],
+    () => observeInbox(projectFolders === null ? threads : null, inboxVersion),
+    [threads, projectFolders, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(

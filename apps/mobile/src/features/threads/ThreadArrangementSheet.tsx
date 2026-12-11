@@ -44,6 +44,7 @@ import {
 } from "./threadOrder";
 import {
   getThreadListV2OrderedSection,
+  sortActiveThreadsForList,
   THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   THREAD_LIST_V2_SETTLED_PAGE_COUNT,
   threadListInboxReturns,
@@ -232,7 +233,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
         ? sortInboxThreadsByReturn(active)
         : workingShelfEnabled
           ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt)
-          : active,
+          : sortActiveThreadsForList(active, threadListInboxReturns.isWorking),
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
@@ -249,7 +250,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
   const visibleSettled = listedSettled.slice(0, settledVisibleCount);
   const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
-  const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
+  // Fork: Active always sorts itself, as on the thread list.
+  const activeAutoSorted = true;
   const planners = useMemo(() => {
     const planner = (section: "pinned" | "active") =>
       createThreadMovePlanner({

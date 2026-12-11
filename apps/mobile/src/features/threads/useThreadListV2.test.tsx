@@ -415,7 +415,8 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
     reorderSupported: false,
   });
 
-  // With the working shelf off, active rows can reorder: disconnecting a host keeps layout stable and updates items.
+  // Fork: Active sorts itself, so with the working shelf off its rows still never reorder, and a
+  // host disconnecting keeps layout stable.
   await act(async () =>
     root.render(
       <RegistryContext value={registry}>
@@ -425,19 +426,15 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
   );
   const activeReorderBefore = seen.at(-1)!;
   expect(pinnedRow(activeReorderBefore.list.items, hostIds[0]!, "thread-1-0")).toMatchObject({
-    reorderSupported: true,
-  });
-  await act(async () => registry.set(connectedAtom, hostIds.slice(1)));
-  const activeReorderAfter = seen.at(-1)!;
-  expect(activeReorderAfter.list.layout).toBe(activeReorderBefore.list.layout);
-  expect(activeReorderAfter.list.items).not.toBe(activeReorderBefore.list.items);
-  expect(pinnedRow(activeReorderAfter.list.items, hostIds[0]!, "thread-1-0")).toMatchObject({
     reorderSupported: false,
     canMoveUp: false,
     canMoveDown: false,
   });
+  await act(async () => registry.set(connectedAtom, hostIds.slice(1)));
+  const activeReorderAfter = seen.at(-1)!;
+  expect(activeReorderAfter.list.layout).toBe(activeReorderBefore.list.layout);
   expect(pinnedRow(activeReorderAfter.list.items, hostIds[1]!, "thread-2-0")).toMatchObject({
-    reorderSupported: true,
+    reorderSupported: false,
   });
 
   // Real provider and snooze preset changes propagate immediately.
@@ -588,7 +585,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
     "offline-active": false,
   });
 
-  // Working shelf off: online pinned, active, and settled rows support reorder; snoozed and offline rows do not.
+  // Working shelf off: Active still sorts itself (fork), so only the online pinned row reorders.
   await act(async () =>
     root.render(
       <RegistryContext value={registry}>
@@ -604,8 +601,8 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
   );
   expect(reorderFlags()).toEqual({
     "single-pinned": true,
-    "online-active": true,
-    "online-settled": true,
+    "online-active": false,
+    "online-settled": false,
     "online-snoozed": false,
     "offline-active": false,
   });
@@ -687,8 +684,8 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
   );
   expect(reorderFlags()).toEqual({
     "single-pinned": true,
-    "online-active": true,
-    "online-settled": true,
+    "online-active": false,
+    "online-settled": false,
     "online-snoozed": false,
     "offline-active": false,
   });

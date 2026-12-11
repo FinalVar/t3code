@@ -35,6 +35,7 @@ import {
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2WokeAt,
+  sortActiveThreadsForList,
   threadListV2ListItemsAreEqual,
   threadHasUnseenCompletion,
 } from "./threadListV2";
@@ -751,27 +752,18 @@ describe("pending mobile thread moves", () => {
     }).items.map((item) => item.thread.id);
   }
 
-  it.each(["active"] as const)(
-    "holds %s order through every intermediate key upsert",
-    (section) => {
-      const { rows, assignments, pending, update } = fixture(section);
-      let current = rows;
-      let hold: PendingThreadOrder | null = pending;
-      const desired = pending.orderedIds.map((id) => id.split(":")[1]);
-      expect(layout(current, hold)).toEqual(desired);
-      for (const assignment of assignments) {
-        current = update(current, assignment);
-        hold = reconcilePendingThreadOrder(
-          hold!,
-          getThreadListV2OrderedSection({ threads: current, section, now: NOW }),
-        );
-        expect(hold).not.toBeNull();
-        expect(layout(current, hold)).toEqual(desired);
-      }
-      expect(reconcilePendingThreadOrder({ ...hold!, commandsComplete: true }, current)).toBeNull();
-      expect(layout(current, null)).toEqual(desired);
-    },
-  );
+  // Fork: Active sorts itself, so a hand move, held or landed, leaves the list's order alone.
+  it("keeps active in its own order through every intermediate key upsert", () => {
+    const { rows, assignments, pending, update } = fixture("active");
+    const automatic = ["a", "b", "c"];
+    let current = rows;
+    expect(layout(current, pending)).toEqual(automatic);
+    for (const assignment of assignments) {
+      current = update(current, assignment);
+      expect(layout(current, pending)).toEqual(automatic);
+    }
+    expect(layout(current, null)).toEqual(automatic);
+  });
 
   it("releases for real section membership and foreign key changes", () => {
     const { rows, pending } = fixture();
@@ -1081,6 +1073,80 @@ describe("Working section beta", () => {
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
+  });
+});
+
+describe("Active sorts itself", () => {
+  const running = {
+    status: "running" as const,
+    activeRunId: null,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerName: "Codex",
+    lastError: null,
+    updatedAt: NOW,
+  };
+  const at = (hour: number) => `2026-06-01T${String(hour).padStart(2, "0")}:00:00.000Z`;
+  const thread = (id: string, input: Partial<EnvironmentThreadShell> = {}) =>
+    makeThread({ id: ThreadId.make(id), title: id, createdAt: at(0), ...input });
+  const finished = (id: string, hour: number, input: Partial<EnvironmentThreadShell> = {}) =>
+    thread(id, {
+      latestRun: {
+        runId: RunId.make(`run-${id}`),
+        status: "completed",
+        requestedAt: at(0),
+        startedAt: at(0),
+        completedAt: at(hour),
+        assistantMessageId: null,
+      },
+      ...input,
+    });
+  const threads = [
+    finished("arranged-old", 1, { activeOrderKey: "0c" }),
+    finished("replied-late", 5),
+    finished("replied-mid", 3),
+    thread("working-early", { runtime: running, latestUserAuthoredMessageAt: at(2) }),
+    thread("working-late", { runtime: running, latestUserAuthoredMessageAt: at(4) }),
+    thread("asks-approval", { createdAt: at(1), hasPendingApprovals: true }),
+    finished("pinned", 0, { pinnedAt: at(0) }),
+  ];
+  const ids = (layout: ReturnType<typeof buildThreadListV2Items>) =>
+    layout.items.map((item) => item.thread.id);
+
+  it("leads with threads underway by newest send, then the rest by last activity", () => {
+    const layout = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: false,
+    });
+    expect(ids(layout)).toEqual([
+      "pinned",
+      "working-late",
+      "working-early",
+      "asks-approval",
+      "replied-late",
+      "replied-mid",
+      "arranged-old",
+    ]);
+  });
+
+  it("drops a finished thread to the head of the rest", () => {
+    const done = threads.map((row) =>
+      row.id === "working-early"
+        ? finished("working-early", 6, { latestUserAuthoredMessageAt: at(2) })
+        : row,
+    );
+    expect(
+      sortActiveThreadsForList(done.filter((row) => row.pinnedAt == null)).map((row) => row.id),
+    ).toEqual([
+      "working-late",
+      "asks-approval",
+      "working-early",
+      "replied-late",
+      "replied-mid",
+      "arranged-old",
+    ]);
   });
 });
 
