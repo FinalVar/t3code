@@ -44,6 +44,9 @@ export function SettingsFollowUpRouteScreen() {
   const streamingHapticsEnabled = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.streamingHapticsEnabled === true
     : false;
+  const androidHapticsEnabled =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.androidHapticsEnabled === true;
 
   const content = (
     <ScrollView
@@ -78,11 +81,22 @@ export function SettingsFollowUpRouteScreen() {
         </Text>
       </View>
       <SettingsSection title={gt({ context: "settings section for haptic feedback" })`Feedback`}>
+        {Platform.OS === "android" ? (
+          <SettingsSwitchRow
+            label={gt`Haptic feedback`}
+            subtitle={gt`Vibrate on taps, toggles and other actions.`}
+            value={androidHapticsEnabled}
+            disabled={!preferencesReady}
+            onValueChange={(value) => {
+              void savePreferences({ androidHapticsEnabled: value });
+            }}
+          />
+        ) : null}
         <SettingsSwitchRow
           label={gt`Streaming haptics`}
           subtitle={gt`Vibrate while replies stream in.`}
           value={streamingHapticsEnabled}
-          disabled={!preferencesReady}
+          disabled={!preferencesReady || (Platform.OS === "android" && !androidHapticsEnabled)}
           onValueChange={(value) => {
             void savePreferences({ streamingHapticsEnabled: value });
           }}

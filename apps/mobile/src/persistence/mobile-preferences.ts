@@ -140,6 +140,8 @@ export interface Preferences {
   readonly liveActivitiesEnabled?: boolean;
   /** Android fork: keep WebSocket sessions alive in background via low-priority foreground service. Unset means on. */
   readonly androidBackgroundKeepAliveEnabled?: boolean;
+  /** Android fork: vibration on taps and actions. Unset means off. */
+  readonly androidHapticsEnabled?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -254,6 +256,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
     androidBackgroundKeepAliveEnabled?: boolean;
+    androidHapticsEnabled?: boolean;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -341,6 +344,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.androidBackgroundKeepAliveEnabled === "boolean") {
     preferences.androidBackgroundKeepAliveEnabled = parsed.androidBackgroundKeepAliveEnabled;
+  }
+  if (typeof parsed.androidHapticsEnabled === "boolean") {
+    preferences.androidHapticsEnabled = parsed.androidHapticsEnabled;
   }
   if (
     typeof parsed.themeId === "string" &&

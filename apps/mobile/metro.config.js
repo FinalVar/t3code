@@ -18,16 +18,20 @@ const licenseGeneratorSource = path.join(
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
-const androidNoopHapticsPath = path.join(__dirname, "src", "lib", "noopHaptics.ts");
+const androidHapticsPath = path.join(__dirname, "src", "lib", "androidHaptics.ts");
 const defaultResolveRequest = config.resolver?.resolveRequest;
 
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
 config.resolver = {
   ...config.resolver,
   resolveRequest: (context, moduleName, platform) => {
-    // Disable all expo-haptics motor feedback globally on Android.
-    if (platform === "android" && moduleName === "expo-haptics") {
-      return { filePath: androidNoopHapticsPath, type: "sourceFile" };
+    // Fork: Android's expo-haptics goes through the gate that the Haptic feedback setting drives.
+    if (
+      platform === "android" &&
+      moduleName === "expo-haptics" &&
+      context.originModulePath !== androidHapticsPath
+    ) {
+      return { filePath: androidHapticsPath, type: "sourceFile" };
     }
     if (defaultResolveRequest) {
       return defaultResolveRequest(context, moduleName, platform);
