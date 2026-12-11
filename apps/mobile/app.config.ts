@@ -438,6 +438,9 @@ const config: ExpoConfig = {
       {
         android: {
           minSdkVersion: 24,
+          // Fork releases update over the network: compressed native libraries cut each APK
+          // download by about 37 MB, at the cost of extracting them once on install.
+          ...(forkReleaseTag ? { useLegacyPackaging: true } : {}),
           // SDK 58 lacks Kotlin 2.3's runtime-inert annotation. R8 needs explicit InputMerger constructors for widgets.
           extraProguardRules: [
             "-dontwarn kotlin.MustUseReturnValues",
