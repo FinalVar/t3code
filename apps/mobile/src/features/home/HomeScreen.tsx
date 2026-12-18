@@ -201,7 +201,8 @@ interface ListScrollTarget {
   readonly viewOffset: number;
 }
 
-const ANDROID_LIST_TOP_SPACER_HEIGHT = 16;
+// Fork: just clear of the floating bar; 16 dp left a wide blank above the first row.
+const ANDROID_LIST_TOP_SPACER_HEIGHT = 4;
 
 /** The row at the top of the list and how far it sits from the viewport's top edge. */
 function createListScrollAnchor() {
@@ -223,7 +224,7 @@ function createListScrollAnchor() {
   };
 }
 
-/** Android: 16 dp above the first row, below the bar when it floats over the list. */
+/** Android: a little room above the first row, below the bar when it floats over the list. */
 function HomeTopContentSpacer(props: { readonly barInset: number }) {
   return <View style={{ height: props.barInset + ANDROID_LIST_TOP_SPACER_HEIGHT }} />;
 }
@@ -372,7 +373,8 @@ export function HomeScreen(props: HomeScreenProps) {
         "threads",
         Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
       );
-      if (Platform.OS === "android") scrollAnchor.record(listRef.current?.getState(), contentTopInset);
+      if (Platform.OS === "android")
+        scrollAnchor.record(listRef.current?.getState(), contentTopInset);
     }
     clearTimeout(activationTimerRef.current);
     activationTimerRef.current = setTimeout(

@@ -30,7 +30,7 @@ import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/n
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, Pressable, View } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -1111,7 +1111,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 ) : null}
               </Animated.View>
               {!isExpanded && stripAttachments.length > 0 ? (
-                <View className="h-[44px] shrink-0 flex-row items-center gap-1 pl-1">
+                // Fork: collapsed, the thumbnails open the composer, whose strip previews and
+                // removes them. Beside the model control they can leave the editor no width,
+                // and previewing on tap left nothing that brought up the keyboard.
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={editorPlaceholder}
+                  onPress={() => inputRef.current?.focus()}
+                  className="h-[44px] shrink-0 flex-row items-center gap-1 pl-1"
+                >
                   {stripAttachments.slice(0, compactAttachmentLimit).map((attachment) => (
                     <ComposerAttachmentThumbnail
                       environmentId={props.environmentId}
@@ -1120,8 +1128,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       size={30}
                       borderRadius={8}
                       compact
-                      onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
-                      onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
                     />
                   ))}
                   {stripAttachments.length > compactAttachmentLimit ? (
@@ -1131,7 +1137,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       </Text>
                     </View>
                   ) : null}
-                </View>
+                </Pressable>
               ) : null}
               <View
                 className="min-w-0 shrink flex-row items-center"
