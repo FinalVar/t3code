@@ -1644,7 +1644,12 @@ function ThreadRouteContent(
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
-        sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}
+        // Fork: Android's thread bar has no menu to open them from, so every side chat shows.
+        sideChats={
+          activity?.kind === "side-chats" || Platform.OS === "android"
+            ? sideChats
+            : pendingSideChats
+        }
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}

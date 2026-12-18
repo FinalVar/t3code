@@ -911,7 +911,9 @@ function ThreadDetailBody(
     };
   };
   // The background line shows only while its toggle is on; the user's line always shows.
-  const backgroundLine = props.onCloseBackground ? workLine("background", background, true) : null;
+  // Fork: Android's thread bar has no menu to turn it on from, so there it shows while work runs.
+  const showBackground = props.onCloseBackground !== undefined || Platform.OS === "android";
+  const backgroundLine = showBackground ? workLine("background", background, true) : null;
   const userActionLine = workLine("user-action", userAction, backgroundLine === null);
   const lifecycleLine = ((): ThreadStatusLineModel | null => {
     if (contentPresentationKind !== "ready" || !(lifecycleSnoozed || settled || woke)) return null;
@@ -2084,7 +2086,7 @@ function ThreadDetailBody(
                         onClose={props.onCloseSideChats}
                       />
                     ) : null}
-                    {props.onCloseBackground && backgroundLine ? (
+                    {showBackground && backgroundLine ? (
                       <ThreadStatusLine
                         line={backgroundLine}
                         iconColor={themeVariables["--color-icon-subtle"]}
