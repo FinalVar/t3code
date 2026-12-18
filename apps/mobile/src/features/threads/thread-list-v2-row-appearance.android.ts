@@ -5,7 +5,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import type { MobileThemeVariables } from "../../lib/mobileTheme";
 
 // Fork: denser rows than the shared 44 dp minimum (cn merges this min-h over it).
-export const THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME = "min-h-[32px] px-3 py-1";
+export const THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME = "min-h-[36px] px-3 py-1.5";
 export const THREAD_LIST_V2_FOLDER_ROW_CONTENT_CLASS_NAME = "pl-[37px] pr-3";
 export const THREAD_LIST_V2_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME = "pl-[30px] pr-3";
 export const THREAD_LIST_V2_ROW_DIVIDERS = false;
@@ -19,10 +19,6 @@ export const THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE = {
   overflow: "hidden",
   marginHorizontal: 8,
   marginVertical: 2,
-} satisfies ViewStyle;
-const THREAD_LIST_V2_PHONE_ROW_CONTAINER_STYLE = {
-  ...THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE,
-  marginVertical: 1,
 } satisfies ViewStyle;
 
 export const selectedThreadRowColors = {
@@ -47,10 +43,7 @@ export function getThreadListV2RowAppearance(
     backgroundColor: selected ? selectedBackgroundColor : backgroundColor,
     borderRadius: THREAD_LIST_V2_SIDEBAR_ROW_STYLE.borderRadius,
   };
-  // Fork: phone rows sit 2 dp apart; the sidebar keeps its own spacing.
-  const swipeContainerStyle = sidebarPane
-    ? THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE
-    : THREAD_LIST_V2_PHONE_ROW_CONTAINER_STYLE;
+  const swipeContainerStyle = THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE;
 
   return {
     className: undefined,
