@@ -201,8 +201,9 @@ interface ListScrollTarget {
   readonly viewOffset: number;
 }
 
-// Fork: just clear of the floating bar; 16 dp left a wide blank above the first row.
-const ANDROID_LIST_TOP_SPACER_HEIGHT = 4;
+// Fork: the first row starts inside the bar's own bottom padding, as close under the floating
+// bar as rows sit to each other; 16 dp left a wide blank above the first row.
+const ANDROID_LIST_TOP_SPACER_HEIGHT = -6;
 
 /** The row at the top of the list and how far it sits from the viewport's top edge. */
 function createListScrollAnchor() {

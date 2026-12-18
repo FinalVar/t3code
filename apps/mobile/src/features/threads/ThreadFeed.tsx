@@ -2156,6 +2156,9 @@ function renderFeedEntry(
     readonly contentWidth: number;
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
+    // The feed ends on this row (no list footer after it): a finished reply keeps no gap of its
+    // own below its actions, so it ends as close to the composer as a reply still running does.
+    readonly endsFeed: boolean;
     readonly userMessageGrouping: GroupedThreadFeedRow["userMessageGrouping"];
     readonly m: ReturnType<typeof useMessages>;
   },
@@ -2837,7 +2840,9 @@ function renderFeedEntry(
     return (
       <Animated.View
         className={cn(
-          showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
+          showAssistantMeta &&
+            !(message.runId && props.failedRunIds.has(message.runId)) &&
+            !props.endsFeed
             ? "mb-5 px-1"
             : "mb-1 px-1",
           hasWideBlock && "w-full",
@@ -4215,10 +4220,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
+  const hasListFooter = Boolean(
+    props.pendingHandoff || props.statusLines?.length || gapSeamsByRow.has(null) || props.footer,
+  );
+  // The row the feed ends on; in the extra data so the reply before a new row gets its gap back.
+  const endRowId = hasListFooter ? null : (groupedFeed.at(-1)?.id ?? null);
   const listExtraData = {
     appearance: listAppearanceData,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    endRowId,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
@@ -4916,6 +4927,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           ) : null}
           {renderFeedEntry(info, {
             m,
+            endsFeed: info.item.id === endRowId,
             userMessageGrouping: info.item.userMessageGrouping,
             formatMessageTime,
             environmentId: props.environmentId,
@@ -5130,10 +5142,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               </>
             }
             ListFooterComponent={
-              props.pendingHandoff ||
-              props.statusLines?.length ||
-              gapSeamsByRow.has(null) ||
-              props.footer ? (
+              hasListFooter ? (
                 <>
                   {gapControls(null)}
                   {props.pendingHandoff ? (
