@@ -61,10 +61,11 @@ git fetch upstream && git merge upstream/main
 - `src/i18n/translations/*.json` 冲突时一律取上游（`git checkout --theirs`）。fork 自己的文案放在
   `src/i18n/fork-translations.json`，运行时合并。加了或改了 fork 的 UI 文案后，在 `apps/mobile` 跑
   `node scripts/fork-i18n.ts` 列出缺哪些翻译（它会临时跑 `gt generate`，再把 en.json 还原成上游的）。
-- `deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25-t3fork1.tgz` 是官方 tarball 加上 fork
+- `deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25-t3fork2.tgz` 是官方 tarball 加上 fork
   的修复（同目录 `react-native-enriched-markdown.t3fork.patch`：分段 Markdown 排完版后按实际高度
-  更新，修一加等机型中文消息底部多出一行空白）。仓库不允许用 pnpm patch 改这个包。上游换新包时：
-  解开新包，套这个 patch（上游已修好就不用），重新打包成 `<新包名>-t3fork1.tgz`，改
+  更新，React 渲染的代码块/图片（block slot）也挪到实际排版的位置，重新渲染后也保留；修一加等机型
+  中文消息底部多出空白）。仓库不允许用 pnpm patch 改这个包。上游换新包时：
+  解开新包，套这个 patch（上游已修好就不用），重新打包成 `<新包名>-t3forkN.tgz`（N 每次加一），改
   `apps/mobile/package.json` 和 `pnpm-workspace.yaml` 的 `allowBuilds` 里的文件名，再 `vp i`。
 - 共享包（`packages/*`）尽量不改。fork 的列表排序在 `features/threads/threadListV2.ts`
   的 `sortActiveThreadsForList`，不要再去改 client-runtime 的 Active 排序。

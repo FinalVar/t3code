@@ -1,13 +1,26 @@
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt b/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
 --- a/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkdown.kt
-@@ -1262,6 +1262,17 @@
+@@ -1001,6 +1001,10 @@ class EnrichedMarkdown(
+ 
+       if (forceHeight || topologyChanged || heightBefore != heightAfter) {
+         MeasurementStore.invalidate(id)
++        // T3 fork: invalidating forgot the correction layoutSegments just made from this very
++        // layout, and nothing lays the view out again while its frame keeps the measure's estimate
++        // (a document whose block slots arrived after its first layout kept the blank under it).
++        publishLaidOutSize()
+         requestLayout()
+         stateWrapper?.let {
+           val state = Arguments.createMap()
+@@ -1262,6 +1266,37 @@ class EnrichedMarkdown(
        slots,
        fitsWiderWidths = hugged != null,
      )
-+    // T3 fork: once settled, the shadow node takes the height the segments laid out at
-+    // (MeasurementStore.correctSplitHeight), not the measure pass's estimate of it.
-+    if (!streaming && slots.isEmpty() && hugged == null && MeasurementStore.correctSplitHeight(id, contentWidth, contentHeight)) {
++    // T3 fork: once settled, the shadow node takes the height the segments laid out at, and the block
++    // slots the places the view shows them at (MeasurementStore.correctSplitHeight), not the measure
++    // pass's estimate of them.
++    val laidOutSlots = if (streaming || hugged != null) null else laidOutSlotPlaces()
++    if (laidOutSlots != null && MeasurementStore.correctSplitHeight(id, contentWidth, contentHeight, laidOutMarkdown, laidOutSlots)) {
 +      post {
 +        stateWrapper?.let {
 +          val state = Arguments.createMap()
@@ -16,13 +29,31 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/EnrichedMarkd
 +        }
 +      }
 +    }
++  }
++
++  // T3 fork: each block slot placeholder's top, px within the content box (nested ones too), with
++  // its height; null while one is still growing into place.
++  private fun laidOutSlotPlaces(): Map<String, MeasurementStore.LaidOutSlot>? {
++    val places = HashMap<String, MeasurementStore.LaidOutSlot>()
++    var settled = true
++    forEachBlockSlot { slot ->
++      var y = slot.top
++      var parent = slot.parent
++      while (parent is View && parent !== this) {
++        y += parent.top
++        parent = parent.parent
++      }
++      if (parent !== this || slot.revealFraction < 1f) settled = false
++      places[slot.slotId] = MeasurementStore.LaidOutSlot((y - paddingTop).toFloat(), slot.slotHeight.toFloat())
++    }
++    return places.takeIf { settled }
    }
  
    // Narrower than it was measured at, with only text that lays out as at any wider width: the
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
 --- a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
-@@ -201,6 +201,43 @@
+@@ -201,6 +201,73 @@ object MeasurementStore {
  
    private val lastMeasured = ConcurrentHashMap<Int, Measured>()
  
@@ -30,11 +61,21 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
 +  // sizes text segments with StaticLayouts of its own, which can wrap a line differently from the
 +  // views that draw them (a OnePlus CJK font under useBoundsForWidth: one line more, so a blank line
 +  // under the message). Once the view laid out at the width and props a measure answered, later
-+  // measures take the view's height ([correctSplitHeight]).
++  // measures take the view's height ([correctSplitHeight]). With block slots, the walk's estimate also
++  // placed the slot children (one line lower per line too many above them) and every line too many
++  // stayed at the end: [frames] are where the walk placed them, or where the view shows them.
 +  private data class SplitMeasured(
 +    val widthPx: Float,
 +    val propsHash: Int,
 +    val size: Long,
++    val frames: List<SlotFrame> = emptyList(),
++    val markdown: String = "",
++  )
++
++  /** T3 fork: a block slot placeholder as the view laid it out, px within the host's content box. */
++  internal data class LaidOutSlot(
++    val y: Float,
++    val heightPx: Float,
 +  )
 +
 +  private val lastSplitMeasured = ConcurrentHashMap<Int, SplitMeasured>()
@@ -45,19 +86,39 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
 +   * True when that differs from the size measures now return, so the view should ask for its height
 +   * again.
 +   */
-+  fun correctSplitHeight(
++  internal fun correctSplitHeight(
 +    id: Int,
 +    widthPx: Float,
 +    laidOutHeightPx: Float,
++    laidOutMarkdown: String,
++    laidOutSlots: Map<String, LaidOutSlot> = emptyMap(),
 +  ): Boolean {
 +    val measured = lastSplitMeasured[id] ?: return false
 +    if (abs(measured.widthPx - widthPx) >= 1f) return false
++    // Segments still showing other markdown (a render in flight) say nothing of this measure's.
++    if (laidOutMarkdown != measured.markdown) return false
++    // Every slot the walk placed must be laid out at the height the walk gave it (the view applies
++    // the shadow node's heights after it lays out); it then moves to where the view shows it.
++    val frames =
++      measured.frames.map { frame ->
++        val shown = laidOutSlots[frame.id] ?: return false
++        if (abs(shown.heightPx - frame.height) > SLOT_TOLERANCE_PX) return false
++        frame.copy(y = shown.y)
++      }
 +    val laidOutHeight = PixelUtil.toDIPFromPixel(laidOutHeightPx)
 +    val current = laidOutSplitSizes[id]?.takeIf { it.widthPx == measured.widthPx && it.propsHash == measured.propsHash }
-+    val answered = current?.size ?: measured.size
-+    if (abs(YogaMeasureOutput.getHeight(answered) - laidOutHeight) < 0.5f) return false
++    val answered = current ?: measured
++    val slotsMoved =
++      answered.frames.size != frames.size || frames.indices.any { abs(frames[it].y - answered.frames[it].y) > SLOT_TOLERANCE_PX }
++    if (abs(YogaMeasureOutput.getHeight(answered.size) - laidOutHeight) < 0.5f && !slotsMoved) return false
 +    val corrected =
-+      SplitMeasured(measured.widthPx, measured.propsHash, YogaMeasureOutput.make(YogaMeasureOutput.getWidth(measured.size), laidOutHeight))
++      SplitMeasured(
++        measured.widthPx,
++        measured.propsHash,
++        YogaMeasureOutput.make(YogaMeasureOutput.getWidth(measured.size), laidOutHeight),
++        frames,
++        measured.markdown,
++      )
 +    laidOutSplitSizes[id] = corrected
 +    data[id]?.let { data[id] = it.copy(cachedSize = corrected.size) }
 +    return true
@@ -66,7 +127,7 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
    private fun resolveFontScalingSettings(
      viewId: Int?,
      config: MeasureConfig,
-@@ -451,6 +488,8 @@
+@@ -451,6 +518,8 @@ object MeasurementStore {
  
    fun release(id: Int) {
      data.remove(id)
@@ -75,7 +136,7 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
      laidOutSizes.remove(id)
      laidOutLines.remove(id)
      streamMeasures.remove(id)
-@@ -474,6 +513,7 @@
+@@ -474,6 +543,7 @@ object MeasurementStore {
    fun invalidate(id: Int) {
      data.remove(id)
      lastMeasured.remove(id)
@@ -83,23 +144,52 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
    }
  
    // The content changed size without new markdown (an image loaded or failed, a code block wrapped).
-@@ -1109,6 +1149,11 @@
+@@ -1109,6 +1179,15 @@ object MeasurementStore {
          ) + density.hashCode()
        ) + blockSlotIds.hashCode()
  
-+    // T3 fork: the height the view laid these props out at, at this width ([correctSplitHeight]).
-+    if (!isStreaming && id != null && blockSlotIds.isEmpty()) {
-+      laidOutSplitSizes[id]?.takeIf { abs(it.widthPx - width) < 1f && it.propsHash == propsHash }?.let { return it.size }
++    // T3 fork: the height the view laid these props out at, at this width, with each block slot
++    // where the view shows it ([correctSplitHeight]).
++    if (!isStreaming && id != null) {
++      laidOutSplitSizes[id]?.takeIf { abs(it.widthPx - width) < 1f && it.propsHash == propsHash }?.let { laidOut ->
++        if (placeSlotsAsLaidOut(laidOut.frames)) return laidOut.size
++        laidOutSplitSizes.remove(id)
++      }
 +    }
 +
      // Streaming shortcut: reuse cached size when the prepared content and
      // width are unchanged. When it changes (e.g. a table becomes complete),
      // the hash differs and we fall through to full measure.
-@@ -1191,6 +1236,7 @@
+@@ -1191,6 +1270,11 @@ object MeasurementStore {
        val measuredWidthDip = PixelUtil.toDIPFromPixel(maxContentWidthPx).coerceAtMost(PixelUtil.toDIPFromPixel(width))
        val result = YogaMeasureOutput.make(measuredWidthDip, totalHeightDip)
  
-+      if (id != null) lastSplitMeasured[id] = SplitMeasured(width, propsHash, result)
++      if (id != null) {
++        // This document's own frames: without slots, the list set up is an enclosing walk's.
++        val frames = if (blockSlotIds.isEmpty()) emptyList() else recordedFrames.get()?.toList().orEmpty()
++        lastSplitMeasured[id] = SplitMeasured(width, propsHash, result, frames, markdown)
++      }
        if (id != null) {
          data[id] = MeasurementParams(width, result, null, PaintParams(Typeface.DEFAULT, fontSize), propsHash)
        }
+@@ -1203,6 +1287,20 @@ object MeasurementStore {
+     }
+   }
+ 
++  // T3 fork: measures each slot child again at the place the view shows it, which records its frame
++  // there for the shadow node ([correctSplitHeight]). False, with every placement forgotten, once a
++  // child's height changed since: the walk places them all again.
++  private fun placeSlotsAsLaidOut(frames: List<SlotFrame>): Boolean {
++    for (frame in frames) {
++      val height = slotMeasurer.measure(frame.id, frame.x, frame.y, frame.width)
++      if (abs(height - frame.height) > SLOT_TOLERANCE_PX) {
++        slotMeasurer.discard()
++        return false
++      }
++    }
++    return true
++  }
++
+   private fun createStaticLayout(
+     text: CharSequence,
+     fontSize: Float,
