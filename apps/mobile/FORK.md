@@ -67,9 +67,13 @@ git fetch upstream && git merge upstream/main
   中文消息底部多出空白）。仓库不允许用 pnpm patch 改这个包。上游换新包时：
   解开新包，套这个 patch（上游已修好就不用），重新打包成 `<新包名>-t3forkN.tgz`（N 每次加一），改
   `apps/mobile/package.json` 和 `pnpm-workspace.yaml` 的 `allowBuilds` 里的文件名，再 `vp i`。
-- 共享包（`packages/*`）尽量不改。fork 的列表排序在 `features/threads/threadListV2.ts`
-  的 `sortActiveThreadsForList`，不要再去改 client-runtime 的 Active 排序。
-- 合并后在 PC 跑 typecheck 和 mobile 测试。PC 上有几处与 fork 无关的固定失败：
+- 共享包（`packages/*`）尽量不改。fork 的列表排序在 `features/threads/threadList.ts`
+  的 `sortActiveThreadsForList`，不要再去改 client-runtime 的 Active 排序。上游测 Active 手动排序的
+  用例要改成 fork 的规则（Active 按聊天列表排，忽略手动移动），不要删掉。
+- 合并后在 PC 跑 typecheck、lint 和 mobile 测试。上游去掉了各包的 `typecheck` 脚本：在 `apps/mobile`
+  和改过的包里跑 `..\..\node_modules\.bin\effect-tsgo tsrs --noEmit`；lint 要套一层
+  `node_modules\.bin\effect-tsgo vp lint <文件>`（直接 `vp lint` 会报 Unknown plugin 'effecttsgo'）。
+  上游 lint 禁止测试里用 `vi.mock`，fork 的测试只测纯逻辑。PC 上有几处与 fork 无关的固定失败：
   `checkout-new-task-branch`（Windows 换行）、`utf16-to-utf8`（没有 bash）、client-runtime 的
   `threadSnoozed`（中文星期名）、`ThreadMarkdownImage` 在 `T3_MOBILE_TEST_PLATFORM=android` 下。
 

@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
-import { Box, Icon, IconButton, RNHostView } from "@expo/ui/jetpack-compose";
-import { semantics, size } from "@expo/ui/jetpack-compose/modifiers";
+import { Box, Icon, RNHostView } from "@expo/ui/jetpack-compose";
+import { size } from "@expo/ui/jetpack-compose/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
   createContext,
@@ -242,7 +242,11 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
       {searching ? (
         <View
           className="flex-row items-center gap-1"
-          style={{ height, paddingHorizontal: ACTION_END_INSET }}
+          style={{
+            height,
+            paddingStart: ACTION_END_INSET,
+            paddingEnd: filterMenu ? ACTION_END_INSET : 16,
+          }}
         >
           <HeaderButtonGroup floating={floating} edge="start">
             <AndroidHeaderIconButton
@@ -280,18 +284,10 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
             nativeActions={
               <>
-                <IconButton
-                  enabled={search !== undefined}
-                  onClick={search?.onOpen}
-                  modifiers={[
-                    size(ACTION_SIZE, ACTION_SIZE),
-                    ...(search
-                      ? [semantics({ contentDescription: search.accessibilityLabel })]
-                      : []),
-                  ]}
-                >
+                {/* Not a Compose button: a disabled one would stay in the accessibility tree unnamed. */}
+                <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
                   <Icon source={SEARCH_ICON} size={24} tint={search ? tint : "transparent"} />
-                </IconButton>
+                </Box>
                 <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
                   <Icon
                     source={filter?.customized ? FILTER_FILLED_ICON : FILTER_ICON}
@@ -299,21 +295,43 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                     tint={filter ? tint : "transparent"}
                   />
                 </Box>
-                <IconButton
-                  enabled={compose !== undefined}
-                  onClick={compose?.onPress}
-                  modifiers={[
-                    size(ACTION_SIZE, ACTION_SIZE),
-                    ...(compose
-                      ? [semantics({ contentDescription: compose.accessibilityLabel })]
-                      : []),
-                  ]}
-                >
+                <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
                   <Icon source={COMPOSE_ICON} size={24} tint={compose ? tint : "transparent"} />
-                </IconButton>
+                </Box>
               </>
             }
           />
+          {search ? (
+            <Pressable
+              accessibilityLabel={search.accessibilityLabel}
+              accessibilityRole="button"
+              android_ripple={{ borderless: true, radius: 20 }}
+              onPress={search.onOpen}
+              className="absolute"
+              style={{
+                // Fork: search, filter, then New thread, so search sits two slots from the end.
+                right: actionsEndInset + 2 * ACTION_SIZE,
+                top: actionsTop,
+                width: ACTION_SIZE,
+                height: ACTION_SIZE,
+              }}
+            />
+          ) : null}
+          {compose ? (
+            <Pressable
+              accessibilityLabel={compose.accessibilityLabel}
+              accessibilityRole="button"
+              android_ripple={{ borderless: true, radius: 20 }}
+              onPress={compose.onPress}
+              className="absolute"
+              style={{
+                right: actionsEndInset,
+                top: actionsTop,
+                width: ACTION_SIZE,
+                height: ACTION_SIZE,
+              }}
+            />
+          ) : null}
           {filter ? (
             <View
               className="absolute"

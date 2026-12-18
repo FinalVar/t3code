@@ -1,5 +1,5 @@
 import { HeaderHeightContext } from "@react-navigation/elements";
-import { use } from "react";
+import { use, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
@@ -9,8 +9,11 @@ import type { AppBarSearch } from "./AppBar.types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
-import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { isDuoDevice } from "../../lib/device-type";
+import { useScreenOptionsWriter } from "../../native/StackHeader";
+import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useToolbarLayout } from "./useToolbarLayout";
+import { barOverlap } from "./barOverlap";
 import { FloatingBarContext } from "./FloatingBar";
 
 /**
@@ -36,7 +39,18 @@ export function useBarInset(): number {
 export function useBarOverlap(): number {
   const barInset = useBarInset();
   const floating = use(FloatingBarContext);
-  return Platform.OS === "android" && !floating ? 0 : barInset;
+  return barOverlap({ os: Platform.OS, floating, barInset });
+}
+
+export function usePreventHeaderMinimization() {
+  const setOptions = useScreenOptionsWriter();
+  const duo = isDuoDevice(useDeviceType());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the native bar expanded until the scrolling overlay unmounts
+  useLayoutEffect(() => {
+    if (!duo || !setOptions) return;
+    setOptions({ headerMinimizationDisabled: true });
+    return () => setOptions({ headerMinimizationDisabled: false });
+  }, [duo, setOptions]);
 }
 
 /**
@@ -50,7 +64,7 @@ export function useContentTopInset(): number {
   const barInset = useBarInset();
   const floating = use(FloatingBarContext);
   if (Platform.OS === "ios") return columnMetrics?.safeArea.top ?? insets.top;
-  return floating ? barInset : 0;
+  return barOverlap({ os: Platform.OS, floating, barInset });
 }
 
 /** The content's bottom safe area on iOS, which a list with manual insets must add itself. */
