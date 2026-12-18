@@ -1244,8 +1244,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
-  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
-  const syncDimmed = syncing && status === "ready" && !pendingSync;
+  // Fork: a resync no longer dims rows. Back from the background, the list went dark for the
+  // second or two the socket took to answer, then bright again; the title still says it syncs.
+  const syncDimmed = false;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;

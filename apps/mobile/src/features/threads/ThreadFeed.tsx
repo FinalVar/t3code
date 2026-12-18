@@ -4890,13 +4890,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       itemKey={info.item.id}
       index={info.index}
       layout={disclosureLayout}
-      // Messages waiting to send are this device's own, so they stay clear.
-      dimmed={
-        props.syncing === true &&
-        info.item.type !== "guest-pending" &&
-        info.item.type !== "pending-fold" &&
-        info.item.pendingMessage === undefined
-      }
+      // Fork: a resync no longer dims the messages. Back from the background, they went dark for
+      // the second or two the socket took to answer, then bright again; the header says it syncs.
+      dimmed={false}
     >
       <MessageImageGalleryScope
         entry={info.item}
