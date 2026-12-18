@@ -1305,8 +1305,12 @@ function ThreadDetailBody(
     const overlay = measure(composerOverlayRef);
     if (overlay === null) return;
     const row = measure(composerRowRef);
+    // Fork: 0 means the composer has not reported its row yet (a row is at least 44). Measured
+    // then, the correction took the whole row off the inset, and the reply's actions sat under
+    // the composer: the reaction below skips its first value, so nothing measured again.
+    const rowHeight = composerRowHeight.get();
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null ? 0 : composerRowHeight.get() - row.height),
+      overlay.height + (row === null || rowHeight === 0 ? 0 : rowHeight - row.height),
     );
   };
   useAnimatedReaction(
