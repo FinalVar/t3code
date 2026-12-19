@@ -15,7 +15,6 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { IconButton } from "../../components/ui/IconButton";
 import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
@@ -35,6 +34,8 @@ import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
 import { fileDirectory, groupByDirectory } from "./pullRequestFileSections";
 import type { MessageResolver } from "../../i18n/messages";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { useFitSheetList } from "../../components/ui/useFitSheetList";
 
 const BREAKDOWN_LABELS = {
   code: msg({ context: "kind of changed file" })`Code`,
@@ -502,115 +503,120 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
       if (!next.delete(directory)) next.add(directory);
       return next;
     });
+  const fitList = useFitSheetList();
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader
-        title={gt`Changed files`}
-        subtitle={`#${params.number} · ${params.commit?.slice(0, 7) ?? params.repository}`}
-        onClose={() => navigation.goBack()}
-        menus={[
-          {
-            title: gt`Filter review files`,
-            icon: "line.3.horizontal.decrease",
-            items: [
-              {
-                id: "hide-tests",
-                title: gt`Hide test files`,
-                icon: "line.3.horizontal.decrease",
-                selected: filter.hideTestFiles,
-                onPress: filter.toggle,
-              },
-              ...(filter.canHideViewedFiles
-                ? [
-                    {
-                      id: "hide-viewed",
-                      title: gt`Hide viewed files`,
-                      icon: "eye.slash",
-                      selected: filter.hideViewedFiles,
-                      onPress: filter.toggleViewedFiles,
-                    },
-                  ]
-                : []),
-            ],
-          },
-        ]}
-      />
-      <ScreenContent>
-        <AnimatedLegendList
-          renderScrollComponent={NativeScrollView}
-          className="flex-1"
-          data={parsed.kind === "files" ? groupByDirectory(parsed.files, collapsed) : []}
-          keyExtractor={(item) => item.key}
-          getItemType={(item) => item.kind}
-          itemLayoutAnimation={PR_ROW_LAYOUT}
-          onLoad={() => setAnimationsReady(true)}
-          renderItem={({ item }) => (
-            <Animated.View
-              entering={animationsReady ? PR_ROW_ENTER : undefined}
-              exiting={animationsReady ? PR_ROW_EXIT : undefined}
-            >
-              {item.kind === "directory" ? (
-                <DirectoryRow
-                  directory={item.directory}
-                  collapsed={item.collapsed}
-                  onPress={() => toggleDirectory(item.directory)}
-                />
-              ) : (
-                <FileRow
-                  file={item.file}
-                  viewed={viewed.isViewed(item.file.path)}
-                  onPress={(path) => {
-                    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
-                    navigation.dispatch(
-                      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
-                    );
-                  }}
-                />
-              )}
-            </Animated.View>
-          )}
-          contentInsetAdjustmentBehavior="automatic"
-          recycleItems={false}
-          estimatedItemSize={64}
-          ListHeaderComponent={
-            <>
-              <PullRequestReadStatus
-                pending={false}
-                error={diff.error}
-                terminology={files.terminology}
-              />
-              {parsed.kind === "files" ? (
-                <View className="flex-row items-center gap-2 py-2">
-                  <Text textRole="caption" className="min-w-0 flex-1 text-foreground-muted">
-                    {describeFiles(parsed, files, m)}
-                  </Text>
-                  <PullRequestDiffStats
-                    additions={parsed.additions}
-                    deletions={parsed.deletions}
-                    compact
-                  />
-                </View>
-              ) : null}
-              <NoVisibleFiles files={files} />
-            </>
-          }
-          ListEmptyComponent={
-            loading ? (
-              <View
-                accessible
-                accessibilityLabel={gt`Loading changed files`}
-                accessibilityState={{ busy: true }}
-              >
-                {Array.from({ length: loadingRowCount(files) }, (_, index) => (
-                  <FileRowSkeleton key={index} index={index} />
-                ))}
-              </View>
-            ) : null
-          }
-          ListFooterComponent={<FilesFooter files={files} />}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+    <FitSheetFrame
+      header={
+        <SheetHeader
+          title={gt`Changed files`}
+          subtitle={`#${params.number} · ${params.commit?.slice(0, 7) ?? params.repository}`}
+          onClose={() => navigation.goBack()}
+          menus={[
+            {
+              title: gt`Filter review files`,
+              icon: "line.3.horizontal.decrease",
+              items: [
+                {
+                  id: "hide-tests",
+                  title: gt`Hide test files`,
+                  icon: "line.3.horizontal.decrease",
+                  selected: filter.hideTestFiles,
+                  onPress: filter.toggle,
+                },
+                ...(filter.canHideViewedFiles
+                  ? [
+                      {
+                        id: "hide-viewed",
+                        title: gt`Hide viewed files`,
+                        icon: "eye.slash",
+                        selected: filter.hideViewedFiles,
+                        onPress: filter.toggleViewedFiles,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ]}
         />
-      </ScreenContent>
-    </View>
+      }
+    >
+      <AnimatedLegendList
+        renderScrollComponent={NativeScrollView}
+        nestedScrollEnabled
+        className={fitList.style ? undefined : "flex-1"}
+        style={fitList.style}
+        onContentSizeChange={fitList.onContentSizeChange}
+        data={parsed.kind === "files" ? groupByDirectory(parsed.files, collapsed) : []}
+        keyExtractor={(item) => item.key}
+        getItemType={(item) => item.kind}
+        itemLayoutAnimation={PR_ROW_LAYOUT}
+        onLoad={() => setAnimationsReady(true)}
+        renderItem={({ item }) => (
+          <Animated.View
+            entering={animationsReady ? PR_ROW_ENTER : undefined}
+            exiting={animationsReady ? PR_ROW_EXIT : undefined}
+          >
+            {item.kind === "directory" ? (
+              <DirectoryRow
+                directory={item.directory}
+                collapsed={item.collapsed}
+                onPress={() => toggleDirectory(item.directory)}
+              />
+            ) : (
+              <FileRow
+                file={item.file}
+                viewed={viewed.isViewed(item.file.path)}
+                onPress={(path) => {
+                  requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
+                  navigation.dispatch(
+                    StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
+                  );
+                }}
+              />
+            )}
+          </Animated.View>
+        )}
+        contentInsetAdjustmentBehavior="automatic"
+        recycleItems={false}
+        estimatedItemSize={64}
+        ListHeaderComponent={
+          <>
+            <PullRequestReadStatus
+              pending={false}
+              error={diff.error}
+              terminology={files.terminology}
+            />
+            {parsed.kind === "files" ? (
+              <View className="flex-row items-center gap-2 py-2">
+                <Text textRole="caption" className="min-w-0 flex-1 text-foreground-muted">
+                  {describeFiles(parsed, files, m)}
+                </Text>
+                <PullRequestDiffStats
+                  additions={parsed.additions}
+                  deletions={parsed.deletions}
+                  compact
+                />
+              </View>
+            ) : null}
+            <NoVisibleFiles files={files} />
+          </>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View
+              accessible
+              accessibilityLabel={gt`Loading changed files`}
+              accessibilityState={{ busy: true }}
+            >
+              {Array.from({ length: loadingRowCount(files) }, (_, index) => (
+                <FileRowSkeleton key={index} index={index} />
+              ))}
+            </View>
+          ) : null
+        }
+        ListFooterComponent={<FilesFooter files={files} />}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+      />
+    </FitSheetFrame>
   );
 }

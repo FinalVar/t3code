@@ -218,7 +218,6 @@ export function ComposerContextSheet(props: {
     <Sheet title={terminal?.terminalLabel ?? props.label} onClose={props.onClose}>
       <ScrollView
         nestedScrollEnabled
-        className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: 20,

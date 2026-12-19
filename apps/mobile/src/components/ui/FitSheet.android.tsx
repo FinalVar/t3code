@@ -3,9 +3,36 @@ import { ScrollView, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { fitSheetBottomInset, type FitSheetProps } from "./FitSheet.types";
+import {
+  FIT_SHEET_MAX_HEIGHT,
+  fitSheetBottomInset,
+  type FitSheetFrameProps,
+  type FitSheetProps,
+} from "./FitSheet.types";
+import { FloatingBarContext } from "./FloatingBar";
 import { ScreenContent } from "./ScreenContent";
-export type { FitSheetProps } from "./FitSheet.types";
+export type { FitSheetFrameProps, FitSheetProps } from "./FitSheet.types";
+
+/**
+ * Fork: a sheet sized to its content around the screen's own scroll view, which must not stretch
+ * (no `flex-1`). An inline sheet inherits its screen's floating bar, which would stretch the card.
+ * The content renders before the header for the same reason as in `FitSheet`.
+ */
+export function FitSheetFrame({
+  header,
+  avoidsKeyboard,
+  background = "bg-sheet",
+  children,
+}: FitSheetFrameProps) {
+  return (
+    <FloatingBarContext value={false}>
+      <SheetContainer avoidsKeyboard={avoidsKeyboard} background={background}>
+        <ScreenContent fitToContents>{children}</ScreenContent>
+        {header}
+      </SheetContainer>
+    </FloatingBarContext>
+  );
+}
 
 /** The route sizes the sheet to this content, so the column shrinks to fit and stops short of the top. */
 export function FitSheet({
@@ -52,22 +79,27 @@ export function FitSheet({
 
 function SheetContainer(props: {
   readonly avoidsKeyboard?: boolean;
+  readonly background?: string;
   readonly children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
-  const style = { maxHeight: height * 0.92 };
+  const style = { maxHeight: height * FIT_SHEET_MAX_HEIGHT };
   return props.avoidsKeyboard ? (
     <KeyboardAvoidingView
       automaticOffset
       behavior="padding"
       collapsable={false}
-      className="flex-col-reverse bg-sheet"
+      className={`flex-col-reverse ${props.background ?? "bg-sheet"}`}
       style={style}
     >
       {props.children}
     </KeyboardAvoidingView>
   ) : (
-    <View collapsable={false} className="flex-col-reverse bg-sheet" style={style}>
+    <View
+      collapsable={false}
+      className={`flex-col-reverse ${props.background ?? "bg-sheet"}`}
+      style={style}
+    >
       {props.children}
     </View>
   );

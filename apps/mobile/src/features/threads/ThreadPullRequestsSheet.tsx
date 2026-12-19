@@ -7,7 +7,6 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useThreadSelection } from "../../state/use-thread-selection";
@@ -17,6 +16,8 @@ import {
   useLinkedPullRequestLines,
 } from "./LinkedPullRequestList";
 import { useLinkedPullRequestActions } from "./useLinkedPullRequestActions";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { useFitSheetList } from "../../components/ui/useFitSheetList";
 
 export function ThreadPullRequestsSheet(
   _props: StaticScreenProps<{ readonly environmentId: string; readonly threadId: string }>,
@@ -52,8 +53,9 @@ export function ThreadPullRequestsSheet(
     },
   )}`;
 
+  const fitList = useFitSheetList();
   const content = (
-    <View className="flex-1 bg-screen">
+    <View className={fitList.style ? "shrink bg-screen" : "flex-1 bg-screen"}>
       {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling. */}
       <LegendList
         data={lines}
@@ -71,7 +73,9 @@ export function ThreadPullRequestsSheet(
         estimatedItemSize={88}
         recycleItems
         alwaysBounceVertical
-        style={{ flex: 1 }}
+        nestedScrollEnabled
+        style={fitList.style ?? { flex: 1 }}
+        onContentSizeChange={fitList.onContentSizeChange}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -102,30 +106,33 @@ export function ThreadPullRequestsSheet(
   );
 
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader
-        title={title}
-        onClose={() => navigation.goBack()}
-        actions={
-          actions.canLink
-            ? [
-                {
-                  accessibilityLabel: gt`${select(
-                    { term },
-                    {
-                      mr: "Link merge request",
-                      cr: "Link change request",
-                      other: "Link pull request",
-                    },
-                  )}`,
-                  icon: "plus",
-                  onPress: actions.promptLink,
-                },
-              ]
-            : undefined
-        }
-      />
-      <ScreenContent>{content}</ScreenContent>
-    </View>
+    <FitSheetFrame
+      header={
+        <SheetHeader
+          title={title}
+          onClose={() => navigation.goBack()}
+          actions={
+            actions.canLink
+              ? [
+                  {
+                    accessibilityLabel: gt`${select(
+                      { term },
+                      {
+                        mr: "Link merge request",
+                        cr: "Link change request",
+                        other: "Link pull request",
+                      },
+                    )}`,
+                    icon: "plus",
+                    onPress: actions.promptLink,
+                  },
+                ]
+              : undefined
+          }
+        />
+      }
+    >
+      {content}
+    </FitSheetFrame>
   );
 }

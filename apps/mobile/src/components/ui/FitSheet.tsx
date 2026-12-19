@@ -3,9 +3,24 @@ import { ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { fitSheetBottomInset, type FitSheetProps } from "./FitSheet.types";
+import { fitSheetBottomInset, type FitSheetFrameProps, type FitSheetProps } from "./FitSheet.types";
 import { ScreenContent } from "./ScreenContent";
-export type { FitSheetProps } from "./FitSheet.types";
+export type { FitSheetFrameProps, FitSheetProps } from "./FitSheet.types";
+
+/** Fork: Android sizes this sheet to its content; elsewhere the header sits over the content. */
+export function FitSheetFrame({
+  header,
+  avoidsKeyboard,
+  background = "bg-sheet",
+  children,
+}: FitSheetFrameProps) {
+  return (
+    <SheetContainer avoidsKeyboard={avoidsKeyboard} background={background}>
+      {header}
+      <ScreenContent>{children}</ScreenContent>
+    </SheetContainer>
+  );
+}
 
 export function FitSheet({
   header,
@@ -49,6 +64,7 @@ export function FitSheet({
 
 function SheetContainer(props: {
   readonly avoidsKeyboard?: boolean;
+  readonly background?: string;
   readonly children: ReactNode;
 }) {
   return props.avoidsKeyboard ? (
@@ -56,12 +72,12 @@ function SheetContainer(props: {
       automaticOffset
       behavior="padding"
       collapsable={false}
-      className="flex-1 bg-sheet"
+      className={`flex-1 ${props.background ?? "bg-sheet"}`}
     >
       {props.children}
     </KeyboardAvoidingView>
   ) : (
-    <View collapsable={false} className="flex-1 bg-sheet">
+    <View collapsable={false} className={`flex-1 ${props.background ?? "bg-sheet"}`}>
       {props.children}
     </View>
   );

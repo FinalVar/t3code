@@ -14,7 +14,6 @@ import { Button } from "../../components/ui/Button";
 import { useHandoffProject } from "./useHandoffProject";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
@@ -22,6 +21,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 const TITLE = msg("Continue on another machine");
 
@@ -79,7 +80,8 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   );
   const content = (
     <ScrollView
-      className="flex-1"
+      nestedScrollEnabled
+      className={fitSheetScrollClassName}
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
       contentContainerClassName="px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
@@ -163,10 +165,12 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   }
 
   return (
-    <View collapsable={false} className="flex-1 bg-header">
+    <FitSheetFrame
+      background="bg-header"
+      header={<AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />}
+    >
       <NativeStackScreenOptions options={{ sheetCornerRadius: 28 }} />
-      <AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />
-      <ScreenContent>{content}</ScreenContent>
-    </View>
+      {content}
+    </FitSheetFrame>
   );
 }

@@ -18,7 +18,6 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -27,6 +26,8 @@ import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 const TITLE = msg("Share with guest");
 const COPY_FEEDBACK_DURATION_MS = 1200;
@@ -138,7 +139,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const content = (
     <ScrollView
       nestedScrollEnabled
-      className="flex-1"
+      className={fitSheetScrollClassName}
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
       contentContainerClassName="gap-5 px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
@@ -257,10 +258,12 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   }
 
   return (
-    <View collapsable={false} className="flex-1 bg-header">
+    <FitSheetFrame
+      background="bg-header"
+      header={<AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />}
+    >
       <NativeStackScreenOptions options={{ sheetCornerRadius: 28 }} />
-      <AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />
-      <ScreenContent>{content}</ScreenContent>
-    </View>
+      {content}
+    </FitSheetFrame>
   );
 }

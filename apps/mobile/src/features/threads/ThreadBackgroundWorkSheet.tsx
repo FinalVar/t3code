@@ -23,7 +23,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { cn } from "../../lib/cn";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useChildThreadInputs } from "../../state/entities";
@@ -43,6 +42,8 @@ import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import { CommandCodeText } from "./thread-work-log";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
   const elapsed = useSubagentElapsed(subagent, true);
@@ -129,177 +130,176 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
     );
   };
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
-      <ScreenContent>
-        <ScrollView
-          nestedScrollEnabled
-          className="flex-1"
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-4 pt-2"
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
-        >
-          {presentation === null ? (
-            <Text className="pt-6 text-center text-sm text-foreground-muted">
-              <T>Nothing running in the background.</T>
-            </Text>
-          ) : null}
-          {agents.length > 0 ? (
-            <View className="pb-2">
-              <Text
-                accessibilityRole="header"
-                className="py-1.5 font-t3-bold text-sm"
-              >{gt`Subagents`}</Text>
-              {agents.map((row) => {
-                const { agent, request, item } = row;
-                const child = subagentThreadTarget(
-                  row,
-                  target.environmentId,
-                  reach.ownConnection,
-                  reach.isLinked,
-                );
-                const info = agent ? resolveSubagentRowPresentation(agent, !!child, m) : null;
-                const title = agent?.title ? info?.title : item.label;
-                const progress = subagentCardDetail(info?.detail || agent?.prompt.slice(0, 500));
-                const status =
-                  request && child
-                    ? request.hasPendingApprovals
-                      ? gt`Open approval`
-                      : gt`Open question`
-                    : info?.statusLabel;
-                return (
-                  <Pressable
-                    key={item.taskId}
-                    disabled={!child}
-                    accessibilityRole={child ? "link" : "text"}
-                    onPress={() => {
-                      if (child) openThread(child, item.label);
-                    }}
-                    className="min-h-14 justify-center gap-0.5 py-1.5 active:opacity-60"
-                  >
-                    <View className="flex-row items-center gap-2">
-                      <Text numberOfLines={1} className="min-w-0 flex-1 font-t3-medium text-sm">
-                        {title}
-                      </Text>
-                      {status ? (
-                        <Text
-                          className={cn(
-                            "text-xs",
-                            request ? "text-adaptive-sky-600-400" : "text-foreground-muted",
-                          )}
-                        >
-                          {status}
-                        </Text>
-                      ) : null}
-                      {agent?.startedAt ? <AgentElapsed subagent={agent} /> : null}
-                    </View>
-                    {progress && progress !== title ? (
-                      <Text numberOfLines={1} className="text-xs text-foreground-muted">
-                        {progress}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-          {work.length ? (
-            <View className={cn("gap-3 py-3", agents.length > 0 && "border-t border-border")}>
-              {work.map(({ item, pending, turnItem }) => {
-                const execution = turnItem?.type === "command_execution" ? turnItem : null;
-                const command = commandDisplayText(pending?.command ?? execution?.input ?? "");
-                const title =
-                  command && (!pending?.description || command === item.label) ? null : item.label;
-                const showHeader = !!title || item.needsUserAction;
-                const elapsed = execution?.startedAt ? <AgentElapsed subagent={execution} /> : null;
-                const actionLabel =
-                  title ?? gt({ context: "noun, a running shell command" })`Command`;
-                return (
-                  <View key={item.taskId} className="gap-1.5">
-                    {showHeader ? (
-                      <View className="flex-row items-center gap-2">
-                        {item.needsUserAction ? (
-                          <SymbolView
-                            name="user.exclamation"
-                            size={15}
-                            tintColorClassName="accent-foreground"
-                          />
-                        ) : null}
-                        <Text className="min-w-0 flex-1 font-t3-medium text-sm" numberOfLines={2}>
-                          {item.needsUserAction ? (
-                            <T>
-                              Waiting on you · <Var>{actionLabel}</Var>
-                            </T>
-                          ) : (
-                            title
-                          )}
-                        </Text>
-                        {elapsed}
-                      </View>
-                    ) : null}
-                    {command || execution ? (
-                      <View className="overflow-hidden rounded-xl border border-border">
-                        {command ? (
-                          <BackgroundCommand
-                            command={command}
-                            theme={themeAppearance}
-                            elapsed={showHeader ? null : elapsed}
-                          />
-                        ) : null}
-                        {streams && execution?.status === "running" ? (
-                          <ThreadCommandOutput
-                            environmentId={target.environmentId}
-                            threadId={pending?.sourceThreadId ?? execution.threadId}
-                            itemId={execution.id}
-                            themeAppearance={themeAppearance}
-                            resizeLabel={title ?? command.slice(0, 100)}
-                          />
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          ) : null}
-          {count > 0 ? (
-            <View className={cn(rows.length > 0 && "border-t border-border pt-1")}>
-              <View className="min-h-11 flex-row items-center justify-between gap-2">
-                <Text accessibilityRole="header" className="shrink font-t3-bold text-sm">
-                  {gt`${plural({ count }, { one: part`Watching ${{ count }} pull request`, other: part`Watching ${{ count }} pull requests` })}`}
-                </Text>
-                {count > 3 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded }}
-                    className="min-h-14 justify-center active:opacity-60"
-                    onPress={() => setExpanded(!expanded)}
-                  >
-                    <Text className="text-xs text-foreground-muted">
-                      {expanded ? gt`Show less` : gt`Show ${{ count: count - 3 }} more`}
+    <FitSheetFrame
+      header={<SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />}
+    >
+      <ScrollView
+        nestedScrollEnabled
+        className={fitSheetScrollClassName}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerClassName="px-4 pt-2"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+      >
+        {presentation === null ? (
+          <Text className="pt-6 text-center text-sm text-foreground-muted">
+            <T>Nothing running in the background.</T>
+          </Text>
+        ) : null}
+        {agents.length > 0 ? (
+          <View className="pb-2">
+            <Text
+              accessibilityRole="header"
+              className="py-1.5 font-t3-bold text-sm"
+            >{gt`Subagents`}</Text>
+            {agents.map((row) => {
+              const { agent, request, item } = row;
+              const child = subagentThreadTarget(
+                row,
+                target.environmentId,
+                reach.ownConnection,
+                reach.isLinked,
+              );
+              const info = agent ? resolveSubagentRowPresentation(agent, !!child, m) : null;
+              const title = agent?.title ? info?.title : item.label;
+              const progress = subagentCardDetail(info?.detail || agent?.prompt.slice(0, 500));
+              const status =
+                request && child
+                  ? request.hasPendingApprovals
+                    ? gt`Open approval`
+                    : gt`Open question`
+                  : info?.statusLabel;
+              return (
+                <Pressable
+                  key={item.taskId}
+                  disabled={!child}
+                  accessibilityRole={child ? "link" : "text"}
+                  onPress={() => {
+                    if (child) openThread(child, item.label);
+                  }}
+                  className="min-h-14 justify-center gap-0.5 py-1.5 active:opacity-60"
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Text numberOfLines={1} className="min-w-0 flex-1 font-t3-medium text-sm">
+                      {title}
                     </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              {(expanded ? watches : watches.slice(0, 3)).map(({ link, item }) =>
-                link ? (
-                  <WatchRow
-                    key={item.taskId}
-                    link={link}
-                    showRepository={showRepository}
-                    onOpen={openPr}
-                  />
-                ) : (
-                  <Text key={item.taskId} className="py-2 text-sm">
-                    {item.label}
+                    {status ? (
+                      <Text
+                        className={cn(
+                          "text-xs",
+                          request ? "text-adaptive-sky-600-400" : "text-foreground-muted",
+                        )}
+                      >
+                        {status}
+                      </Text>
+                    ) : null}
+                    {agent?.startedAt ? <AgentElapsed subagent={agent} /> : null}
+                  </View>
+                  {progress && progress !== title ? (
+                    <Text numberOfLines={1} className="text-xs text-foreground-muted">
+                      {progress}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {work.length ? (
+          <View className={cn("gap-3 py-3", agents.length > 0 && "border-t border-border")}>
+            {work.map(({ item, pending, turnItem }) => {
+              const execution = turnItem?.type === "command_execution" ? turnItem : null;
+              const command = commandDisplayText(pending?.command ?? execution?.input ?? "");
+              const title =
+                command && (!pending?.description || command === item.label) ? null : item.label;
+              const showHeader = !!title || item.needsUserAction;
+              const elapsed = execution?.startedAt ? <AgentElapsed subagent={execution} /> : null;
+              const actionLabel =
+                title ?? gt({ context: "noun, a running shell command" })`Command`;
+              return (
+                <View key={item.taskId} className="gap-1.5">
+                  {showHeader ? (
+                    <View className="flex-row items-center gap-2">
+                      {item.needsUserAction ? (
+                        <SymbolView
+                          name="user.exclamation"
+                          size={15}
+                          tintColorClassName="accent-foreground"
+                        />
+                      ) : null}
+                      <Text className="min-w-0 flex-1 font-t3-medium text-sm" numberOfLines={2}>
+                        {item.needsUserAction ? (
+                          <T>
+                            Waiting on you · <Var>{actionLabel}</Var>
+                          </T>
+                        ) : (
+                          title
+                        )}
+                      </Text>
+                      {elapsed}
+                    </View>
+                  ) : null}
+                  {command || execution ? (
+                    <View className="overflow-hidden rounded-xl border border-border">
+                      {command ? (
+                        <BackgroundCommand
+                          command={command}
+                          theme={themeAppearance}
+                          elapsed={showHeader ? null : elapsed}
+                        />
+                      ) : null}
+                      {streams && execution?.status === "running" ? (
+                        <ThreadCommandOutput
+                          environmentId={target.environmentId}
+                          threadId={pending?.sourceThreadId ?? execution.threadId}
+                          itemId={execution.id}
+                          themeAppearance={themeAppearance}
+                          resizeLabel={title ?? command.slice(0, 100)}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        {count > 0 ? (
+          <View className={cn(rows.length > 0 && "border-t border-border pt-1")}>
+            <View className="min-h-11 flex-row items-center justify-between gap-2">
+              <Text accessibilityRole="header" className="shrink font-t3-bold text-sm">
+                {gt`${plural({ count }, { one: part`Watching ${{ count }} pull request`, other: part`Watching ${{ count }} pull requests` })}`}
+              </Text>
+              {count > 3 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  className="min-h-14 justify-center active:opacity-60"
+                  onPress={() => setExpanded(!expanded)}
+                >
+                  <Text className="text-xs text-foreground-muted">
+                    {expanded ? gt`Show less` : gt`Show ${{ count: count - 3 }} more`}
                   </Text>
-                ),
-              )}
+                </Pressable>
+              ) : null}
             </View>
-          ) : null}
-        </ScrollView>
-      </ScreenContent>
-    </View>
+            {(expanded ? watches : watches.slice(0, 3)).map(({ link, item }) =>
+              link ? (
+                <WatchRow
+                  key={item.taskId}
+                  link={link}
+                  showRepository={showRepository}
+                  onOpen={openPr}
+                />
+              ) : (
+                <Text key={item.taskId} className="py-2 text-sm">
+                  {item.label}
+                </Text>
+              ),
+            )}
+          </View>
+        ) : null}
+      </ScrollView>
+    </FitSheetFrame>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import { useGT, useMessages, plural, part, select } from "gt-react-native";
+import { Platform } from "react-native";
 import { use, useEffect, useState } from "react";
 import { RefreshControl } from "../../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
@@ -54,6 +55,8 @@ import {
   useLinkedPullRequestLines,
 } from "../LinkedPullRequestList";
 import { useLinkedPullRequestActions } from "../useLinkedPullRequestActions";
+import { FitSheetFrame } from "../../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../../components/ui/FitSheet.types";
 
 type GitOverviewSheetProps = StaticScreenProps<
   {
@@ -399,7 +402,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     <NativeScrollView
       nestedScrollEnabled
       alwaysBounceVertical
-      className="flex-1 bg-screen"
+      // Fork: as a sheet on Android it is measured at its content height, so it must not stretch.
+      className={isInspector ? "flex-1 bg-screen" : `${fitSheetScrollClassName} bg-screen`}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
@@ -578,15 +582,26 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     onPress: () => void handleRefresh(),
   };
 
+  const bar = (
+    <AppBar
+      title={currentBranchLabel}
+      subtitle={currentStatusSummary}
+      hideBottomBorder={!isInspector}
+      onClose={isInspector ? undefined : () => navigation.goBack()}
+      refresh={refresh}
+    />
+  );
+  // Fork: Android sizes the sheet to its content.
+  if (!isInspector && Platform.OS === "android") {
+    return (
+      <FitSheetFrame background="bg-header" header={bar}>
+        {content}
+      </FitSheetFrame>
+    );
+  }
   return (
     <SheetPane surface={isInspector ? "screen" : "sheet"}>
-      <AppBar
-        title={currentBranchLabel}
-        subtitle={currentStatusSummary}
-        hideBottomBorder={!isInspector}
-        onClose={isInspector ? undefined : () => navigation.goBack()}
-        refresh={refresh}
-      />
+      {bar}
       <ScreenContent insetHorizontal={isInspector ? true : undefined}>{content}</ScreenContent>
     </SheetPane>
   );

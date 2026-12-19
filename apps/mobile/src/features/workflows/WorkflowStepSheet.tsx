@@ -11,7 +11,6 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -23,6 +22,8 @@ import {
   useWorkflowThreadOpener,
   workflowRunFeedOf,
 } from "./WorkflowStepCard";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 export type WorkflowStepParams = {
   readonly environmentId: string;
@@ -67,60 +68,61 @@ export function WorkflowStepSheet({ route }: StaticScreenProps<WorkflowStepParam
   const openRun = (runId: string) =>
     navigation.dispatch(StackActions.replace("WorkflowRun", { environmentId, runId }));
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader
-        title={
-          quickSteps.length > 1
-            ? quickSteps.map((step) => step.name).join(" · ")
-            : route.params.step
-        }
-        onClose={() => navigation.goBack()}
-      />
-      <ScreenContent>
-        <ScrollView
-          nestedScrollEnabled
-          className="flex-1"
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-4 pt-2"
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
-        >
-          {quickSteps.length > 0 ? (
-            <Card>
-              {quickSteps.map((step) => {
-                const lines = workflowResultLines(step.result);
-                return (
-                  <View key={step.name} className="gap-1">
-                    <Text className="font-t3-medium text-sm text-foreground">{step.name}</Text>
-                    <Facts
-                      facts={lines.flatMap((line) =>
-                        line.label === null ? [] : [{ label: line.label, value: line.value }],
-                      )}
-                    />
-                    {lines
-                      .filter((line) => line.label === null)
-                      .map((line) => (
-                        <Text key={line.value} className="text-sm text-foreground-secondary">
-                          {line.value}
-                        </Text>
-                      ))}
-                  </View>
-                );
-              })}
-            </Card>
-          ) : beat === undefined ? (
-            <Text className="pt-6 text-center text-sm text-foreground-muted">
-              {detail.error ?? live.error ?? gt`Loading the step…`}
-            </Text>
-          ) : (
-            <BeatCard
-              beat={beat}
-              sessionId={sessionId}
-              onOpenThread={beat.thread === null ? null : threadOpener(beat.thread)}
-              onOpenRun={openRun}
-            />
-          )}
-        </ScrollView>
-      </ScreenContent>
-    </View>
+    <FitSheetFrame
+      header={
+        <SheetHeader
+          title={
+            quickSteps.length > 1
+              ? quickSteps.map((step) => step.name).join(" · ")
+              : route.params.step
+          }
+          onClose={() => navigation.goBack()}
+        />
+      }
+    >
+      <ScrollView
+        nestedScrollEnabled
+        className={fitSheetScrollClassName}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerClassName="px-4 pt-2"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+      >
+        {quickSteps.length > 0 ? (
+          <Card>
+            {quickSteps.map((step) => {
+              const lines = workflowResultLines(step.result);
+              return (
+                <View key={step.name} className="gap-1">
+                  <Text className="font-t3-medium text-sm text-foreground">{step.name}</Text>
+                  <Facts
+                    facts={lines.flatMap((line) =>
+                      line.label === null ? [] : [{ label: line.label, value: line.value }],
+                    )}
+                  />
+                  {lines
+                    .filter((line) => line.label === null)
+                    .map((line) => (
+                      <Text key={line.value} className="text-sm text-foreground-secondary">
+                        {line.value}
+                      </Text>
+                    ))}
+                </View>
+              );
+            })}
+          </Card>
+        ) : beat === undefined ? (
+          <Text className="pt-6 text-center text-sm text-foreground-muted">
+            {detail.error ?? live.error ?? gt`Loading the step…`}
+          </Text>
+        ) : (
+          <BeatCard
+            beat={beat}
+            sessionId={sessionId}
+            onOpenThread={beat.thread === null ? null : threadOpener(beat.thread)}
+            onOpenRun={openRun}
+          />
+        )}
+      </ScrollView>
+    </FitSheetFrame>
   );
 }

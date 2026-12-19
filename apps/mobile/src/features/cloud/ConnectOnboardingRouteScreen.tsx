@@ -22,6 +22,8 @@ import {
 } from "../observability/ConnectionTracesSwitch";
 import { optOutOfConnectOnboarding } from "./connectOnboardingOptOut";
 import { hasCloudPublicConfig } from "./publicConfig";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 // Only reachable with cloud config: onboarding is requested after a T3 Connect
 // sign-in, and appLinking drops the deep link otherwise.
@@ -64,22 +66,25 @@ function ConfiguredConnectOnboardingRouteScreen() {
   };
 
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <AppBar
-        title={gt`Set up ${{ product: "T3 Connect" }}`}
-        onClose={handleClose}
-        refresh={{
-          accessibilityLabel: gt`Refresh environments`,
-          disabled: isRefreshing,
-          onPress: handleRefresh,
-        }}
-      />
+    <FitSheetFrame
+      header={
+        <AppBar
+          title={gt`Set up ${{ product: "T3 Connect" }}`}
+          onClose={handleClose}
+          refresh={{
+            accessibilityLabel: gt`Refresh environments`,
+            disabled: isRefreshing,
+            onPress: handleRefresh,
+          }}
+        />
+      }
+    >
       <ScrollView
         nestedScrollEnabled
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
-        className="flex-1"
+        className={fitSheetScrollClassName}
         contentContainerStyle={{
           gap: 16,
           paddingHorizontal: 20,
@@ -118,6 +123,6 @@ function ConfiguredConnectOnboardingRouteScreen() {
           <Button label={gt`Don't show this again`} tone="text" onPress={handleDontShowAgain} />
         ) : null}
       </ScrollView>
-    </View>
+    </FitSheetFrame>
   );
 }

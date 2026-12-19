@@ -632,7 +632,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     PullRequestFiles: createNativeStackScreen({
       screen: PullRequestFilesSheet,
-      options: sheetRoute({ detent: 0.6 }),
+      options: sheetRoute({ detent: 0.6, androidFit: true }),
     }),
     PullRequestReviewers: createNativeStackScreen({
       screen: PullRequestReviewersScreen,
@@ -814,7 +814,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadQueue: createNativeStackScreen({
       screen: ThreadQueueSheet,
-      options: sheetRoute({ detent: 0.65, androidMaxDetent: 0.95 }),
+      options: sheetRoute({ detent: 0.65, androidMaxDetent: 0.95, androidFit: true }),
     }),
     WorkflowRun: createNativeStackScreen({
       screen: WorkflowRunRouteScreen,
@@ -823,19 +823,19 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     WorkflowStep: createNativeStackScreen({
       screen: WorkflowStepSheet,
-      options: sheetRoute({ detent: 0.6, androidMaxDetent: 0.95 }),
+      options: sheetRoute({ detent: 0.6, androidMaxDetent: 0.95, androidFit: true }),
     }),
     ThreadBackgroundWork: createNativeStackScreen({
       screen: ThreadBackgroundWorkSheet,
-      options: sheetRoute({ detent: 0.82, androidMaxDetent: 0.95 }),
+      options: sheetRoute({ detent: 0.82, androidMaxDetent: 0.95, androidFit: true }),
     }),
     ThreadGroupEdit: createNativeStackScreen({
       screen: ThreadGroupEditSheet,
-      options: sheetRoute({ detent: 0.82, itemStyle: "editor" }),
+      options: sheetRoute({ detent: 0.82, itemStyle: "editor", androidFit: true }),
     }),
     ThreadAgents: createNativeStackScreen({
       screen: ThreadAgentsSheet,
-      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9, androidFit: true }),
     }),
     LinkedThread: createNativeStackScreen({
       screen: LinkedThreadSheet,
@@ -848,7 +848,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadGuestShare: createNativeStackScreen({
       screen: ThreadGuestShareSheet,
-      options: sheetRoute({ detent: 0.5 }),
+      options: sheetRoute({ detent: 0.5, androidFit: true }),
     }),
     ThreadWorkspaceFolder: createNativeStackScreen({
       screen: ThreadWorkspaceFolderRoute,
@@ -856,21 +856,21 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadWorkspace: createNativeStackScreen({
       screen: ThreadWorkspaceSheet,
-      options: sheetRoute({ detent: 0.62, androidMaxDetent: 0.9 }),
+      options: sheetRoute({ detent: 0.62, androidMaxDetent: 0.9, androidFit: true }),
     }),
     ThreadHandoff: createNativeStackScreen({
       screen: ThreadHandoffSheet,
-      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9, androidFit: true }),
     }),
     GitOverview: createNativeStackScreen({
       screen: GitOverviewSheet,
       linking: `${THREAD_LINKING_PREFIX}/git`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: 0.55, androidFit: true }),
     }),
     ThreadPullRequests: createNativeStackScreen({
       screen: ThreadPullRequestsSheet,
       linking: `${THREAD_LINKING_PREFIX}/pull-requests`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: 0.55, androidFit: true }),
     }),
     GitCommit: createNativeStackScreen({
       screen: GitCommitSheet,
@@ -907,6 +907,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         header: "solid",
         detent: 0.6,
         androidMaxDetent: 0.95,
+        androidFit: true,
       }),
     }),
     Connections: createNativeStackScreen({

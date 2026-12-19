@@ -67,7 +67,6 @@ export function TerminalContextSheet(props: {
     <Sheet title={gt`Terminal output`} onClose={props.onClose}>
       <ScrollView
         nestedScrollEnabled
-        className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 }}
       >

@@ -80,6 +80,11 @@ git fetch upstream && git merge upstream/main
 
 ## fork 的主要改动在哪
 
+- Android 上的抽屉按内容高度弹出，最高到窗口的 90%（`FIT_SHEET_MAX_HEIGHT`）。通用 `Sheet` 用
+  `detents="fitToContents"`；路由抽屉在 `Stack.tsx` 加 `androidFit: true`，屏幕外层换成
+  `FitSheetFrame`，里面的 ScrollView 用 `fitSheetScrollClassName`（不能是 `flex-1`，否则高度为 0），
+  LegendList 用 `useFitSheetList()` 按内容量高度。上游新增或改动抽屉时照这个改。不改的：带搜索框的
+  审阅人选择、添加环境表单、文件/Git 检查器（按内容会随输入跳动或本身是浏览器）。
 - 原生模块 `modules/t3-liquid-glass`：液态玻璃、按压效果、后台保活服务、自更新。
 - 设置：外观 → 液态玻璃（完整 / 减弱 / 关闭）；对话 → 触感反馈（Android 默认关）；
   环境 → 后台保活（有 agent 在跑时保持连接，后台闲置 10 分钟后自动停止）。

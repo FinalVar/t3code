@@ -14,13 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useProject, useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 type WorkspaceTarget = {
   readonly environmentId: EnvironmentId;
@@ -130,7 +131,8 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   };
   const content = (
     <ScrollView
-      className="flex-1"
+      nestedScrollEnabled
+      className={fitSheetScrollClassName}
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
       contentContainerClassName="gap-4 px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
@@ -212,9 +214,11 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       {content}
     </View>
   ) : (
-    <View collapsable={false} className="flex-1 bg-header">
-      <AppBar sheet title={title} hideBottomBorder onBack={close} />
-      <ScreenContent>{content}</ScreenContent>
-    </View>
+    <FitSheetFrame
+      background="bg-header"
+      header={<AppBar sheet title={title} hideBottomBorder onBack={close} />}
+    >
+      {content}
+    </FitSheetFrame>
   );
 }

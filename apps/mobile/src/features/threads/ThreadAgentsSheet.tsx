@@ -28,7 +28,7 @@ import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -62,6 +62,8 @@ import { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { useFitSheetList } from "../../components/ui/useFitSheetList";
 
 const CARD_RADIUS = LIST_SECTION_RADIUS;
 
@@ -390,11 +392,14 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   };
 
   const listItems: AgentsListItem[] = flattenOverviewToListItems(overview.rows, false);
+  const fitList = useFitSheetList(!isInspector && Platform.OS === "android");
 
   const content = (
     <LegendList
       renderScrollComponent={NativeScrollView}
       nestedScrollEnabled
+      style={fitList.style}
+      onContentSizeChange={fitList.onContentSizeChange}
       data={listItems}
       ListEmptyComponent={
         <Text className="pt-6 text-center text-sm text-foreground-muted">
@@ -477,10 +482,13 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   }
 
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Agents`} subtitle={subtitle} onClose={() => navigation.goBack()} />
-      <ScreenContent>{content}</ScreenContent>
-    </View>
+    <FitSheetFrame
+      header={
+        <SheetHeader title={gt`Agents`} subtitle={subtitle} onClose={() => navigation.goBack()} />
+      }
+    >
+      {content}
+    </FitSheetFrame>
   );
 }
 

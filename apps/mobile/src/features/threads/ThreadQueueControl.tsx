@@ -27,7 +27,7 @@ import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
@@ -42,7 +42,6 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAssetUrl } from "../../state/assets";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
@@ -61,6 +60,8 @@ import {
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
 } from "./threadQueueControlPresentation";
+import { FitSheetFrame } from "../../components/ui/FitSheet";
+import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
 const REMOVE_ACTION_WIDTH = 76;
 const THUMBNAIL_LIMIT = 3;
@@ -261,7 +262,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const content = (
     <ScrollView
       nestedScrollEnabled
-      className="flex-1"
+      className={fitSheetScrollClassName}
       // UIKit must inset content beneath the floating translucent iOS header.
       contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="pb-6"
@@ -454,14 +455,18 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View collapsable={false} className="flex-1 bg-sheet">
-        <SheetHeader
-          title={gt({ context: "title of the queued messages sheet" })`Queued`}
-          onClose={() => navigation.goBack()}
-        />
-        <ScreenContent>{content}</ScreenContent>
-      </View>
+    // Fork: Android sizes this sheet to its content, so the root must not stretch there.
+    <GestureHandlerRootView style={Platform.OS === "android" ? undefined : { flex: 1 }}>
+      <FitSheetFrame
+        header={
+          <SheetHeader
+            title={gt({ context: "title of the queued messages sheet" })`Queued`}
+            onClose={() => navigation.goBack()}
+          />
+        }
+      >
+        {content}
+      </FitSheetFrame>
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
     </GestureHandlerRootView>
   );
