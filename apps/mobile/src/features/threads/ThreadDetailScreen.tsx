@@ -107,6 +107,7 @@ import {
   type ComponentProps,
 } from "react";
 import { useGT, useLocale, useMessages, plural, part } from "gt-react-native";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 
 import {
   AppState,
@@ -658,6 +659,13 @@ function ThreadDetailBody(
     : false;
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
+  const { layout: workspaceLayout } = useAdaptiveWorkspaceLayout();
+  // Fork: without an inspector column the inspector is a fixed-height sheet on Android, so the
+  // agents open in their own sheet, which is as tall as its list.
+  const openAgentsInspector =
+    Platform.OS === "android" && !workspaceLayout.usesSplitView
+      ? undefined
+      : props.onOpenAgentsInspector;
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
   const agentsSegment = resolveSubagentPillSegment(turnSubagents, messages);
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
@@ -1797,8 +1805,8 @@ function ThreadDetailBody(
     onOpenAgents: hasSubagents
       ? () => {
           Keyboard.dismiss();
-          if (props.onOpenAgentsInspector) {
-            props.onOpenAgentsInspector();
+          if (openAgentsInspector) {
+            openAgentsInspector();
             return;
           }
           navigation.navigate("ThreadAgents", {
@@ -2022,8 +2030,8 @@ function ThreadDetailBody(
                     agents={agentsSegment}
                     onOpenAgents={() => {
                       Keyboard.dismiss();
-                      if (props.onOpenAgentsInspector) {
-                        props.onOpenAgentsInspector();
+                      if (openAgentsInspector) {
+                        openAgentsInspector();
                         return;
                       }
                       navigation.navigate("ThreadAgents", {

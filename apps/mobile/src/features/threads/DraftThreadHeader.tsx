@@ -5,7 +5,12 @@ import { vcsActionLabelText } from "@t3tools/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  AuthSourceControlWriteScope,
+  type ModelSelection,
+  type ServerConfig,
+} from "@t3tools/contracts";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type {
   EnvironmentProject,
@@ -19,7 +24,30 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsActionManager, vcsEnvironment } from "../../state/vcs";
 import { useVcsActionState } from "../../state/use-vcs-action-state";
 import { ThreadHeader } from "./ThreadHeader";
-import { summarizeThreadUsage } from "./thread-usage";
+import { summarizeThreadUsage, type ThreadUsage } from "./thread-usage";
+
+// Outside the component: the React Compiler can't lower `??` inside try/catch.
+function draftThreadUsage(
+  serverConfig: ServerConfig,
+  selection: ModelSelection,
+  nowMs: number,
+): ThreadUsage | null {
+  const sources = serverConfig.usageLimitSources ?? [];
+  try {
+    return summarizeThreadUsage(
+      null,
+      collectProviderUsageLimits(
+        selection.instanceId,
+        serverConfig.providers,
+        sources,
+        nowMs,
+        selection.model,
+      ),
+    );
+  } catch {
+    return null;
+  }
+}
 
 export function DraftThreadHeader(props: {
   readonly thread: EnvironmentThreadShell;
@@ -53,24 +81,10 @@ export function DraftThreadHeader(props: {
   // has no context yet, so it shows the chosen model's provider limits only.
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const nowMinuteMs = useNowMinuteMs();
-  const usage = (() => {
-    if (serverConfig === null) return null;
-    const { instanceId, model } = props.thread.modelSelection;
-    try {
-      return summarizeThreadUsage(
-        null,
-        collectProviderUsageLimits(
-          instanceId,
-          serverConfig.providers,
-          serverConfig.usageLimitSources ?? [],
-          nowMinuteMs,
-          model,
-        ),
-      );
-    } catch {
-      return null;
-    }
-  })();
+  const usage =
+    serverConfig === null
+      ? null
+      : draftThreadUsage(serverConfig, props.thread.modelSelection, nowMinuteMs);
   const requiresThread = () =>
     Dialog.alert(gt`Available after the first message`, gt`This action needs a saved thread.`);
   return (

@@ -336,6 +336,7 @@ import {
   type GroupedThreadFeedRow,
   type ThreadFeedRow,
 } from "./pending-thread-feed";
+import { withoutThreadAgentsRow } from "./thread-agents-row";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
@@ -3444,29 +3445,32 @@ function useThreadFeedPresentation(
   const [feedCache] = useState(createThreadFeedCache);
   const messages = useMessages();
   const locale = useLocale();
+  // Fork: a finished agent family no longer keeps a row at the feed's end.
   const presentation = appendPendingThreadMessages(
-    deriveThreadFeedPresentation(
-      props.feed,
-      props.latestRun,
-      expandedTurnIds,
-      new Set(
-        Object.entries(expandedWorkGroups)
-          .filter(([, expanded]) => expanded)
-          .map(([groupId]) => groupId),
+    withoutThreadAgentsRow(
+      deriveThreadFeedPresentation(
+        props.feed,
+        props.latestRun,
+        expandedTurnIds,
+        new Set(
+          Object.entries(expandedWorkGroups)
+            .filter(([, expanded]) => expanded)
+            .map(([groupId]) => groupId),
+        ),
+        props.activeWorkStartedAt,
+        props.runlessWorkActive ?? false,
+        feedCache,
+        {
+          hasSubagents: props.onOpenAgents !== undefined,
+          environmentId: props.environmentId,
+          childThreadInputs: props.childThreadInputs,
+          toolCallVisibility: props.toolCallVisibility ?? "showAll",
+          revealedMessageId,
+          windowsHost: props.windowsHost ?? false,
+        },
+        messages,
+        locale,
       ),
-      props.activeWorkStartedAt,
-      props.runlessWorkActive ?? false,
-      feedCache,
-      {
-        hasSubagents: props.onOpenAgents !== undefined,
-        environmentId: props.environmentId,
-        childThreadInputs: props.childThreadInputs,
-        toolCallVisibility: props.toolCallVisibility ?? "showAll",
-        revealedMessageId,
-        windowsHost: props.windowsHost ?? false,
-      },
-      messages,
-      locale,
     ),
     props.feed,
     props.queuedMessages,
