@@ -180,6 +180,7 @@ export function ThreadHeader(props: {
             environmentId={environmentId}
             title={props.title}
             usage={props.usage ?? null}
+            activityItems={props.activityMenu?.items}
           />
         ) : undefined
       }

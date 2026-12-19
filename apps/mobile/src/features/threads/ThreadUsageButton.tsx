@@ -7,6 +7,9 @@ import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { isAppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { Sheet } from "../../components/ui/Sheet";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useControlTheme } from "../../components/ui/useControlTheme";
@@ -21,13 +24,70 @@ function ringStrokeColor(percent: number | null, fallback: string): string {
   return fallback;
 }
 
+type ThreadActivityItem = Extract<AppBarMenuItem, { readonly onPress: () => void }>;
+
+// Fork: Android's thread bar has no More actions menu, so its items (agents, side chats,
+// background work) open from the top of the Usage sheet instead.
+function ThreadActivityRows(props: {
+  readonly items: ReadonlyArray<ThreadActivityItem>;
+  readonly onClose: () => void;
+}) {
+  return (
+    <View className="overflow-hidden rounded-2xl border-continuous bg-card">
+      {props.items.map((item, index) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          accessibilityLabel={item.title}
+          accessibilityState={{ selected: item.selected === true }}
+          className={
+            index === 0
+              ? "min-h-12 flex-row items-center gap-3 px-4 active:opacity-70"
+              : "min-h-12 flex-row items-center gap-3 border-t border-border-subtle px-4 active:opacity-70"
+          }
+          onPress={() => {
+            props.onClose();
+            item.onPress();
+          }}
+        >
+          {item.icon && isAppSymbolName(item.icon) ? (
+            <SymbolView name={item.icon} size={16} tintColorClassName="accent-foreground-muted" />
+          ) : null}
+          <Text className="flex-1 text-base text-foreground" numberOfLines={1}>
+            {item.title}
+          </Text>
+          {item.selected ? (
+            <SymbolView name="checkmark" size={14} tintColorClassName="accent-foreground" />
+          ) : (
+            <SymbolView
+              name="chevron.right"
+              size={12}
+              tintColorClassName="accent-foreground-muted"
+            />
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function threadActivityItems(
+  items: ReadonlyArray<AppBarMenuItem> | undefined,
+): ReadonlyArray<ThreadActivityItem> {
+  return (items ?? []).filter((item): item is ThreadActivityItem => "onPress" in item);
+}
+
 function ThreadUsageSheet(props: {
   readonly environmentId: EnvironmentId;
-  readonly usage: ThreadUsage;
+  readonly usage: ThreadUsage | null;
+  readonly activityItems?: ReadonlyArray<ThreadActivityItem>;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
-  const { contextPercent, usedTokens, maxTokens, limits } = props.usage;
+  const contextPercent = props.usage?.contextPercent ?? null;
+  const usedTokens = props.usage?.usedTokens ?? null;
+  const maxTokens = props.usage?.maxTokens ?? null;
+  const limits = props.usage?.limits ?? null;
   const clamped = contextPercent === null ? 0 : Math.min(100, Math.max(0, contextPercent));
   const rounded = contextPercent === null ? null : Math.round(clamped);
   const limitsNow = limits ? Date.parse(limits.createdAt) : 0;
@@ -38,6 +98,9 @@ function ThreadUsageSheet(props: {
         showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-3 px-4 pb-6 pt-2"
       >
+        {props.activityItems?.length ? (
+          <ThreadActivityRows items={props.activityItems} onClose={props.onClose} />
+        ) : null}
         {rounded !== null ? (
           <View className="gap-2.5 rounded-2xl border-continuous bg-card p-4">
             <View className="flex-row items-baseline justify-between gap-3">
@@ -133,11 +196,13 @@ export function ThreadUsageTitleButton(props: {
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly usage: ThreadUsage | null;
+  readonly activityItems?: ReadonlyArray<AppBarMenuItem>;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const { buttonSize } = useAndroidControlSizing();
-  const canOpen = props.usage !== null;
+  const activityItems = threadActivityItems(props.activityItems);
+  const canOpen = props.usage !== null || activityItems.length > 0;
 
   return (
     <>
@@ -159,10 +224,11 @@ export function ThreadUsageTitleButton(props: {
         </Text>
       </Pressable>
 
-      {open && props.usage ? (
+      {open && canOpen ? (
         <ThreadUsageSheet
           environmentId={props.environmentId}
           usage={props.usage}
+          activityItems={activityItems}
           onClose={() => setOpen(false)}
         />
       ) : null}
