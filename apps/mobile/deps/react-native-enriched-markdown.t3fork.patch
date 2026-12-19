@@ -193,3 +193,109 @@ diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementSt
    private fun createStaticLayout(
      text: CharSequence,
      fontSize: Float,
+diff --git a/cpp/enrmrkd/enrmrkd.c b/cpp/enrmrkd/enrmrkd.c
+--- a/cpp/enrmrkd/enrmrkd.c
++++ b/cpp/enrmrkd/enrmrkd.c
+@@ -856,6 +856,37 @@
+ #endif
+ 
+ 
++/* T3 fork: "CJK character" of the markdown-cjk-friendly amendment
++ * (https://github.com/tats-u/markdown-cjk-friendly): East Asian Width W, F or H
++ * without default emoji presentation, or Hangul. Ideographic variation
++ * selectors count too, since they only follow ideographs. */
++static int
++md_is_cjk__(unsigned c)
++{
++    if(c < 0x1100)
++        return 0;
++    return (c <= 0x115f) ||                         /* Hangul Jamo */
++           (c >= 0x2e80 && c <= 0x2fff) ||          /* CJK radicals, Kangxi, ideographic description */
++           (c >= 0x3001 && c <= 0x303e) ||          /* CJK symbols and punctuation (U+3000 is whitespace) */
++           (c >= 0x3041 && c <= 0x33ff) ||          /* Kana, Bopomofo, Hangul compatibility jamo, enclosed CJK */
++           (c >= 0x3400 && c <= 0x4dbf) ||          /* CJK extension A */
++           (c >= 0x4e00 && c <= 0xa4cf) ||          /* CJK unified ideographs, Yi */
++           (c >= 0xa960 && c <= 0xa97f) ||          /* Hangul Jamo extended-A */
++           (c >= 0xac00 && c <= 0xd7ff) ||          /* Hangul syllables, Jamo extended-B */
++           (c >= 0xf900 && c <= 0xfaff) ||          /* CJK compatibility ideographs */
++           (c >= 0xfe10 && c <= 0xfe19) ||          /* vertical forms */
++           (c >= 0xfe30 && c <= 0xfe6f) ||          /* CJK compatibility forms, small form variants */
++           (c >= 0xff01 && c <= 0xffee) ||          /* fullwidth and halfwidth forms */
++           (c >= 0x16fe0 && c <= 0x1b2ff) ||        /* Tangut, Khitan, Nushu, kana supplements */
++           (c >= 0x1f200 && c <= 0x1f202) ||        /* enclosed ideographic supplement (no emoji) */
++           (c >= 0x1f210 && c <= 0x1f219) ||
++           (c >= 0x1f21b && c <= 0x1f22e) ||
++           (c >= 0x1f230 && c <= 0x1f231) ||
++           (c >= 0x1f23b && c <= 0x1f24f) ||
++           (c >= 0x20000 && c <= 0x3fffd) ||        /* CJK extensions B and later */
++           (c >= 0xe0100 && c <= 0xe01ef);          /* ideographic variation selectors */
++}
++
+ #if defined ENRMRKD_USE_UTF16
+     #define IS_UTF16_SURROGATE_HI(word)     (((WORD)(word) & 0xfc00) == 0xd800)
+     #define IS_UTF16_SURROGATE_LO(word)     (((WORD)(word) & 0xfc00) == 0xdc00)
+@@ -894,6 +925,9 @@
+     #define ISUNICODEPUNCT(off)             md_is_unicode_punct__(md_decode_utf16le__(STR(off), ctx->size - (off), NULL))
+     #define ISUNICODEPUNCTBEFORE(off)       md_is_unicode_punct__(md_decode_utf16le_before__(ctx, off))
+ 
++    #define CODEPOINTAT(off)                md_decode_utf16le__(STR(off), ctx->size - (off), NULL)
++    #define CODEPOINTBEFORE(off)            md_decode_utf16le_before__(ctx, off)
++
+     static inline int
+     md_decode_unicode(const CHAR* str, OFF off, SZ str_size, SZ* p_char_size)
+     {
+@@ -975,6 +1009,9 @@
+     #define ISUNICODEPUNCT(off)             md_is_unicode_punct__(md_decode_utf8__(STR(off), ctx->size - (off), NULL))
+     #define ISUNICODEPUNCTBEFORE(off)       md_is_unicode_punct__(md_decode_utf8_before__(ctx, off))
+ 
++    #define CODEPOINTAT(off)                md_decode_utf8__(STR(off), ctx->size - (off), NULL)
++    #define CODEPOINTBEFORE(off)            md_decode_utf8_before__(ctx, off)
++
+     static inline unsigned
+     md_decode_unicode(const CHAR* str, OFF off, SZ str_size, SZ* p_char_size)
+     {
+@@ -988,6 +1025,9 @@
+     #define ISUNICODEPUNCT(off)             ISPUNCT(off)
+     #define ISUNICODEPUNCTBEFORE(off)       ISPUNCT((off)-1)
+ 
++    #define CODEPOINTAT(off)                ((unsigned) CH(off))
++    #define CODEPOINTBEFORE(off)            ((unsigned) CH((off)-1))
++
+     static inline void
+     md_get_unicode_fold_info(unsigned codepoint, MD_UNICODE_FOLD_INFO* info)
+     {
+@@ -3394,10 +3434,30 @@
+                 if(left_level != 0  ||  right_level != 0) {
+                     unsigned flags = 0;
+ 
+-                    if(left_level > 0  &&  left_level >= right_level)
+-                        flags |= MD_MARK_POTENTIAL_CLOSER;
+-                    if(right_level > 0  &&  right_level >= left_level)
+-                        flags |= MD_MARK_POTENTIAL_OPENER;
++                    if(ch == _T('*')) {
++                        /* T3 fork: CJK-friendly flanking for '*' (markdown-cjk-friendly).
++                         * Chinese and Japanese put no spaces around bold text, so
++                         * "**重点。**然后" must close after the full stop. Next to the
++                         * delimiter run on the inside, CJK punctuation does not count
++                         * as punctuation; on the outside, any CJK character counts as
++                         * punctuation does. '_' keeps the CommonMark rules. */
++                        int prev_cjk = (left_level != 0  &&  md_is_cjk__(CODEPOINTBEFORE(off)));
++                        int next_cjk = (right_level != 0  &&  md_is_cjk__(CODEPOINTAT(tmp)));
++                        int left_inner = (left_level == 1  &&  prev_cjk) ? 2 : left_level;
++                        int right_inner = (right_level == 1  &&  next_cjk) ? 2 : right_level;
++                        int left_outer = (left_level == 2  &&  prev_cjk) ? 1 : left_level;
++                        int right_outer = (right_level == 2  &&  next_cjk) ? 1 : right_level;
++
++                        if(left_inner > 0  &&  left_inner >= right_outer)
++                            flags |= MD_MARK_POTENTIAL_CLOSER;
++                        if(right_inner > 0  &&  right_inner >= left_outer)
++                            flags |= MD_MARK_POTENTIAL_OPENER;
++                    } else {
++                        if(left_level > 0  &&  left_level >= right_level)
++                            flags |= MD_MARK_POTENTIAL_CLOSER;
++                        if(right_level > 0  &&  right_level >= left_level)
++                            flags |= MD_MARK_POTENTIAL_OPENER;
++                    }
+                     if(flags == (MD_MARK_POTENTIAL_OPENER | MD_MARK_POTENTIAL_CLOSER))
+                         flags |= MD_MARK_EMPH_OC;
+ 
