@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
+import { FloatingScreen } from "../../components/ui/FloatingScreen";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
@@ -47,19 +48,24 @@ export function ConnectionsRouteScreen() {
   };
 
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <AppBar
-        title={gt`Environments`}
-        onClose={() => navigation.goBack()}
-        closeAccessibilityLabel={gt`Close environments`}
-        actions={[
-          {
-            accessibilityLabel: gt`Add environment`,
-            icon: "plus",
-            onPress: () => navigation.navigate("ConnectionsNew"),
-          },
-        ]}
-      />
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={gt`Environments`}
+          onClose={() => navigation.goBack()}
+          closeAccessibilityLabel={gt`Close environments`}
+          hideBottomBorder
+          actions={[
+            {
+              accessibilityLabel: gt`Add environment`,
+              icon: "plus",
+              onPress: () => navigation.navigate("ConnectionsNew"),
+            },
+          ]}
+        />
+      }
+    >
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -135,6 +141,6 @@ export function ConnectionsRouteScreen() {
           ))}
         <PullRequestRoutingSettings />
       </ScrollView>
-    </View>
+    </FloatingScreen>
   );
 }

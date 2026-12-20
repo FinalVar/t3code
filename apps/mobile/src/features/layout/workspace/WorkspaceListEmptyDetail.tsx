@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { Platform } from "react-native";
 
 import { AppBar } from "../../../components/ui/AppBar";
+import { FloatingScreen } from "../../../components/ui/FloatingScreen";
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { useWorkspacePaneState } from "../adaptive-workspace-context";
@@ -18,6 +19,35 @@ export function WorkspaceListEmptyDetail(props: {
 }) {
   const gt = useGT();
   const { panes } = useWorkspacePaneState();
+  const detail = (
+    <WorkspaceEmptyDetail
+      onAddConnection={
+        Platform.OS === "android" && !props.hasConnections ? props.onAddConnection : undefined
+      }
+      onStartNewTask={
+        Platform.OS === "android" && panes.primarySidebarVisible ? undefined : props.onStartNewTask
+      }
+    />
+  );
+  if (Platform.OS === "android") {
+    return (
+      <>
+        <NativeStackScreenOptions options={{ headerShown: false }} />
+        <FloatingScreen
+          surface="screen"
+          header={
+            <AppBar
+              embedded
+              hideBottomBorder
+              title={gt({ context: "screen title, list of chat threads" })`Threads`}
+            />
+          }
+        >
+          {detail}
+        </FloatingScreen>
+      </>
+    );
+  }
   return (
     <>
       <NativeStackScreenOptions
@@ -38,16 +68,7 @@ export function WorkspaceListEmptyDetail(props: {
         />
       </Toolbar>
       <AppBar embedded title={gt({ context: "screen title, list of chat threads" })`Threads`} />
-      <WorkspaceEmptyDetail
-        onAddConnection={
-          Platform.OS === "android" && !props.hasConnections ? props.onAddConnection : undefined
-        }
-        onStartNewTask={
-          Platform.OS === "android" && panes.primarySidebarVisible
-            ? undefined
-            : props.onStartNewTask
-        }
-      />
+      {detail}
     </>
   );
 }

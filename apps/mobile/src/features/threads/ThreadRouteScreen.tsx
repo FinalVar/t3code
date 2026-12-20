@@ -52,6 +52,7 @@ import {
   resolveProjectScripts,
 } from "@t3tools/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { useBarOverlap } from "../../components/ui/useBarInset";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
@@ -193,7 +194,8 @@ const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
-const InspectorHeaderShownContext = createContext(false);
+// On Android the inspector header is passed here so ThreadScreenOutlet floats it as liquid glass.
+const InspectorHeaderContext = createContext<ReactNode | true>(null);
 
 function ThreadRouteFallbackLayout(props: {
   readonly children: ReactNode;
@@ -201,18 +203,20 @@ function ThreadRouteFallbackLayout(props: {
 }) {
   const gt = useGT();
   const goBack = useWorkspaceBackNavigation();
-  const inspectorHeaderShown = use(InspectorHeaderShownContext);
+  const inspectorHeader = use(InspectorHeaderContext);
   return (
     <ThreadScreenFallback
       header={
-        inspectorHeaderShown ? undefined : (
-          <AppBar
-            title={gt`Thread`}
-            {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
-            onBackToList={goBack}
-            hideBottomBorder
-          />
-        )
+        inspectorHeader === true
+          ? undefined
+          : (inspectorHeader ?? (
+              <AppBar
+                title={gt`Thread`}
+                {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
+                onBackToList={goBack}
+                hideBottomBorder
+              />
+            ))
       }
     >
       {props.children}
@@ -243,6 +247,41 @@ interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
   readonly renderInspector?: () => ReactNode;
 }
 
+function ThreadRouteMessageBody(props: {
+  readonly title: string;
+  readonly detail: string;
+  readonly children: ReactNode;
+}) {
+  // iOS and floating Android draw the header over this view. Even padding keeps the block centered
+  // on the whole screen while text too large to fit still starts below the header and scrolls.
+  const headerInset = use(HeaderHeightContext) ?? 0;
+  const barOverlap = useBarOverlap();
+  const inset = Platform.OS === "ios" ? headerInset : barOverlap;
+  return (
+    <ScreenScrollView
+      className="flex-1"
+      contentInsetAdjustmentBehavior="never"
+      contentContainerClassName="flex-grow items-center justify-center px-8"
+      contentContainerStyle={{ paddingTop: inset, paddingBottom: inset }}
+    >
+      {/* One fixed width for every message, so the buttons are the same size on each screen. The
+      bottom margin lifts the block a little above center, where it reads as centered. */}
+      <View className="mb-24 w-[256px] max-w-full items-center">
+        <Text textRole="title" className="text-center font-t3-bold text-foreground">
+          {props.title}
+        </Text>
+        <Text
+          textRole="body"
+          className="mt-1.5 text-center font-sans leading-normal text-foreground-muted"
+        >
+          {props.detail}
+        </Text>
+        <View className="mt-6 flex-row justify-center gap-2 self-stretch">{props.children}</View>
+      </View>
+    </ScreenScrollView>
+  );
+}
+
 /** A centered message column for the thread route, the same width on every screen. */
 function ThreadRouteMessage(props: {
   readonly title: string;
@@ -250,35 +289,13 @@ function ThreadRouteMessage(props: {
   readonly subtitle?: string;
   readonly children: ReactNode;
 }) {
-  // iOS draws the header over this view. Even padding keeps the block centered on the whole screen
-  // while text too large to fit still starts below the header and scrolls.
-  const headerInset = use(HeaderHeightContext) ?? 0;
-  const inset = Platform.OS === "ios" ? headerInset : 0;
   return (
     <ThreadRouteFallbackLayout
       {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
     >
-      <ScreenScrollView
-        className="flex-1"
-        contentInsetAdjustmentBehavior="never"
-        contentContainerClassName="flex-grow items-center justify-center px-8"
-        contentContainerStyle={{ paddingTop: inset, paddingBottom: inset }}
-      >
-        {/* One fixed width for every message, so the buttons are the same size on each screen. The
-        bottom margin lifts the block a little above center, where it reads as centered. */}
-        <View className="mb-24 w-[256px] max-w-full items-center">
-          <Text textRole="title" className="text-center font-t3-bold text-foreground">
-            {props.title}
-          </Text>
-          <Text
-            textRole="body"
-            className="mt-1.5 text-center font-sans leading-normal text-foreground-muted"
-          >
-            {props.detail}
-          </Text>
-          <View className="mt-6 flex-row justify-center gap-2 self-stretch">{props.children}</View>
-        </View>
-      </ScreenScrollView>
+      <ThreadRouteMessageBody title={props.title} detail={props.detail}>
+        {props.children}
+      </ThreadRouteMessageBody>
     </ThreadRouteFallbackLayout>
   );
 }
@@ -576,18 +593,24 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   } else if (connectionWait === "unreachable" && unreachableThreadKey !== routeThreadKey) {
     setUnreachableThreadKey(routeThreadKey);
   }
-  const withInspectorHeader = (content: ReactNode) =>
-    props.inspectorPresentation ? (
-      <InspectorHeaderShownContext value>
-        <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt`Thread`}
-          {...props.inspectorPresentation}
-        />
-        {content}
-      </InspectorHeaderShownContext>
-    ) : (
-      content
+  const floatsInspectorHeader = Platform.OS === "android";
+  const withInspectorHeader = (content: ReactNode) => {
+    if (!props.inspectorPresentation) return content;
+    const bar = (
+      <ThreadInspectorHeader
+        title={selectedThread?.title ?? gt`Thread`}
+        {...props.inspectorPresentation}
+      />
     );
+    return floatsInspectorHeader ? (
+      <InspectorHeaderContext value={bar}>{content}</InspectorHeaderContext>
+    ) : (
+      <InspectorHeaderContext value>
+        {bar}
+        {content}
+      </InspectorHeaderContext>
+    );
+  };
 
   if (environmentId === null || threadIdRaw === null) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
@@ -621,13 +644,13 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (routeThreadShown) {
     // ThreadRouteContent draws its own inspector header so it can show the sync status.
     return (
-      <InspectorHeaderShownContext value={props.inspectorPresentation !== undefined}>
+      <InspectorHeaderContext value={props.inspectorPresentation !== undefined ? true : null}>
         <ThreadRouteContent
           {...props}
           detailStatus={detailStatus}
           detailError={Option.getOrNull(detailError)}
         />
-      </InspectorHeaderShownContext>
+      </InspectorHeaderContext>
     );
   }
 
@@ -1577,6 +1600,7 @@ function ThreadRouteContent(
   const activityMenu: AppBarMenu | null = activityItems.length
     ? { title: gt`More actions`, icon: "ellipsis", items: activityItems }
     : null;
+  const floatsInspectorHeader = Platform.OS === "android";
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
       title={selectedThread?.title ?? gt`Thread`}
@@ -1586,7 +1610,11 @@ function ThreadRouteContent(
     />
   ) : null;
   if (!environmentId || !threadId || !selectedThread) {
-    return (
+    return floatsInspectorHeader ? (
+      <InspectorHeaderContext value={inspectorHeader}>
+        <OpeningThreadLoadingScreen />
+      </InspectorHeaderContext>
+    ) : (
       <>
         {inspectorHeader}
         <OpeningThreadLoadingScreen />
@@ -1602,7 +1630,7 @@ function ThreadRouteContent(
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
   return (
     <>
-      {inspectorHeader}
+      {floatsInspectorHeader ? null : inspectorHeader}
       {!props.inspectorPresentation && inspectorContent ? (
         <Inspector
           // A route's own inspector (files) opens once per thread; going back keeps the user's choice.
@@ -1614,14 +1642,20 @@ function ThreadRouteContent(
           content={inspectorContent}
         />
       ) : null}
-      <GitActionProgressOverlay
-        progress={gitActionProgress}
-        onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
-        onOpenPullRequest={openPullRequest}
-      />
       <ThreadScreenBinding
+        overlay={
+          <GitActionProgressOverlay
+            progress={gitActionProgress}
+            onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
+            onOpenPullRequest={openPullRequest}
+          />
+        }
         header={
-          props.inspectorPresentation ? null : (
+          props.inspectorPresentation ? (
+            floatsInspectorHeader ? (
+              inspectorHeader
+            ) : null
+          ) : (
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
               title={selectedThread.title}

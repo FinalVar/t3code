@@ -33,7 +33,7 @@ import {
 } from "@t3tools/shared/filePreview";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
 
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen } from "../../components/ui/FloatingScreen";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
 import { DelimitedFilePreview } from "./DelimitedFilePreview";
 import { AudioFilePreview } from "./AudioFilePreview";
@@ -353,6 +353,7 @@ function FileContent(props: {
           table={parseDelimitedPreview(props.fileContents, delimiter, {
             inputComplete: !props.truncated,
           })}
+          headerInsetTop={props.truncated ? 0 : undefined}
         />
       ) : props.activeMode === "preview" && isMarkdown ? (
         <FileMarkdownPreview
@@ -361,6 +362,7 @@ function FileContent(props: {
           markdown={props.fileContents}
           relativePath={props.relativePath}
           threadId={props.threadId}
+          headerInsetTop={props.truncated ? 0 : undefined}
           onRefresh={props.onRefresh}
         />
       ) : (
@@ -440,22 +442,24 @@ function FilesUnavailable({
 }) {
   const gt = useGT();
   return (
-    <View className="flex-1 bg-sheet">
-      <AppBar
-        title={gt({ context: "screen title, workspace files" })`Files`}
-        onBack={onBack}
-        onBackToList={onBack}
-        hideBottomBorder
-      />
-      <ScreenContent>
-        <View className="flex-1 items-center justify-center px-6">
-          <EmptyState
-            title={title ?? gt`Files unavailable`}
-            detail={detail ?? gt`This thread does not have an active workspace path.`}
-          />
-        </View>
-      </ScreenContent>
-    </View>
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={gt({ context: "screen title, workspace files" })`Files`}
+          onBack={onBack}
+          onBackToList={onBack}
+          hideBottomBorder
+        />
+      }
+    >
+      <View className="flex-1 items-center justify-center px-6">
+        <EmptyState
+          title={title ?? gt`Files unavailable`}
+          detail={detail ?? gt`This thread does not have an active workspace path.`}
+        />
+      </View>
+    </FloatingScreen>
   );
 }
 
@@ -614,41 +618,43 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
   }
 
   return (
-    <View className="flex-1">
-      <FilesBrowserHeader
-        projectName={projectName}
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        onRefresh={entriesQuery.refresh}
-        onBack={handleReturnToThread}
-      />
-      <ScreenContent>
-        <FileTreeBrowser
-          key={JSON.stringify([environmentId, cwd])}
-          revealSelection={entriesQuery.revealSelection}
-          expandedPaths={entriesQuery.expandedPaths}
-          setExpandedPaths={entriesQuery.setExpandedPaths}
-          entries={entriesQuery.entries}
-          loadingDirectories={entriesQuery.loadingDirectories}
-          onLoadDirectory={entriesQuery.loadDirectory}
-          error={entriesQuery.error}
-          isPending={entriesQuery.isPending}
-          isRefreshing={entriesQuery.isRefreshing}
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <FilesBrowserHeader
+          projectName={projectName}
           searchQuery={searchQuery}
-          searchResultPaths={entriesQuery.searchResultPaths}
-          searchTruncated={entriesQuery.searchTruncated}
-          selectedPath={entriesQuery.selectedPath}
-          onPreviewFile={handlePreviewFile}
+          onSearchQueryChange={setSearchQuery}
           onRefresh={entriesQuery.refresh}
-          onSelectFile={(path) => {
-            entriesQuery.selectPath(path);
-            handleSelectFile(path);
-          }}
-          bottomPadding={bottomInset}
+          onBack={handleReturnToThread}
         />
-        <FilesToolbarBottomFade />
-      </ScreenContent>
-    </View>
+      }
+    >
+      <FileTreeBrowser
+        key={JSON.stringify([environmentId, cwd])}
+        revealSelection={entriesQuery.revealSelection}
+        expandedPaths={entriesQuery.expandedPaths}
+        setExpandedPaths={entriesQuery.setExpandedPaths}
+        entries={entriesQuery.entries}
+        loadingDirectories={entriesQuery.loadingDirectories}
+        onLoadDirectory={entriesQuery.loadDirectory}
+        error={entriesQuery.error}
+        isPending={entriesQuery.isPending}
+        isRefreshing={entriesQuery.isRefreshing}
+        searchQuery={searchQuery}
+        searchResultPaths={entriesQuery.searchResultPaths}
+        searchTruncated={entriesQuery.searchTruncated}
+        selectedPath={entriesQuery.selectedPath}
+        onPreviewFile={handlePreviewFile}
+        onRefresh={entriesQuery.refresh}
+        onSelectFile={(path) => {
+          entriesQuery.selectPath(path);
+          handleSelectFile(path);
+        }}
+        bottomPadding={bottomInset}
+      />
+      <FilesToolbarBottomFade />
+    </FloatingScreen>
   );
 }
 
@@ -1156,115 +1162,123 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   }
   if (directoryPath !== null) {
     return withInspector(
-      <View className="flex-1 bg-sheet">
-        <FilesBrowserHeader
-          projectName={directoryPath}
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
-          onRefresh={entriesQuery.refresh}
-          onBack={handleBack}
-        />
-        <ScreenContent>
-          <FileTreeBrowser
-            key={JSON.stringify([environmentId, directoryPath])}
-            revealSelection={entriesQuery.revealSelection}
-            expandedPaths={entriesQuery.expandedPaths}
-            setExpandedPaths={entriesQuery.setExpandedPaths}
-            entries={entriesQuery.entries}
-            loadingDirectories={entriesQuery.loadingDirectories}
-            onLoadDirectory={entriesQuery.loadDirectory}
-            error={entriesQuery.error}
-            isPending={entriesQuery.isPending}
-            isRefreshing={entriesQuery.isRefreshing}
+      <FloatingScreen
+        surface="sheet"
+        header={
+          <FilesBrowserHeader
+            projectName={directoryPath}
             searchQuery={searchQuery}
-            searchResultPaths={entriesQuery.searchResultPaths}
-            searchTruncated={entriesQuery.searchTruncated}
-            selectedPath={entriesQuery.selectedPath}
+            onSearchQueryChange={setSearchQuery}
             onRefresh={entriesQuery.refresh}
-            onSelectFile={(path) => {
-              entriesQuery.selectPath(path);
-              handleSelectFile(path);
-            }}
-            bottomPadding={bottomInset}
+            onBack={handleBack}
           />
-          <FilesToolbarBottomFade />
-        </ScreenContent>
-      </View>,
+        }
+      >
+        <FileTreeBrowser
+          key={JSON.stringify([environmentId, directoryPath])}
+          revealSelection={entriesQuery.revealSelection}
+          expandedPaths={entriesQuery.expandedPaths}
+          setExpandedPaths={entriesQuery.setExpandedPaths}
+          entries={entriesQuery.entries}
+          loadingDirectories={entriesQuery.loadingDirectories}
+          onLoadDirectory={entriesQuery.loadDirectory}
+          error={entriesQuery.error}
+          isPending={entriesQuery.isPending}
+          isRefreshing={entriesQuery.isRefreshing}
+          searchQuery={searchQuery}
+          searchResultPaths={entriesQuery.searchResultPaths}
+          searchTruncated={entriesQuery.searchTruncated}
+          selectedPath={entriesQuery.selectedPath}
+          onRefresh={entriesQuery.refresh}
+          onSelectFile={(path) => {
+            entriesQuery.selectPath(path);
+            handleSelectFile(path);
+          }}
+          bottomPadding={bottomInset}
+        />
+        <FilesToolbarBottomFade />
+      </FloatingScreen>,
     );
   }
 
   const headerSubtitle = fileHeaderSubtitle(projectName, relativePath);
 
   return withInspector(
-    <View className="flex-1 bg-sheet">
-      <FileHeader
-        title={basename(relativePath)}
-        subtitle={headerSubtitle}
-        activeMode={resolvedActiveMode}
-        fileInspectorSupported={fileInspector.supported}
-        onBack={handleBack}
-        onReturnToThread={handleReturnToThread}
-        actions={fileMenuActions}
-      />
-      <ScreenContent>
-        <FileContent
-          key={previewKey}
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <FileHeader
+          title={basename(relativePath)}
+          subtitle={headerSubtitle}
           activeMode={resolvedActiveMode}
-          cwd={cwd}
-          environmentId={environmentId}
-          previewUri={previewUri}
-          previewFailure={assetPreview._tag === "Failure" ? assetPreview.reason : null}
-          onRetryPreview={handleRetryPreview}
-          videoSource={videoSource}
-          mediaSource={mediaSource}
-          resolveVideoUri={assetPreview.refresh}
-          fileContents={fileContents}
-          fileError={decodedTextPending ? null : fileQuery.error}
-          initialLine={targetLine}
-          relativePath={relativePath}
-          threadId={threadId}
-          truncated={fileTruncated}
-          selectable={selectingText}
-          selectedRowIds={canQuoteLines ? commentSelection.selectedRowIds : undefined}
-          onPressLine={
-            canQuoteLines
-              ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
-              : undefined
-          }
-          onRefresh={() => {
-            setFileRefreshCount((count) => count + 1);
-            return fileQuery.refresh();
-          }}
+          fileInspectorSupported={fileInspector.supported}
+          onBack={handleBack}
+          onReturnToThread={handleReturnToThread}
+          actions={fileMenuActions}
         />
-        {canQuoteLines ? (
-          <ReviewSelectionActionBar
-            bottomInset={insets.bottom}
-            action={commentSelection.selectionAction}
-            onClear={commentSelection.clearSelection}
+      }
+      overlay={
+        <>
+          {canQuoteLines ? (
+            <ReviewSelectionActionBar
+              bottomInset={insets.bottom}
+              action={commentSelection.selectionAction}
+              onClear={commentSelection.clearSelection}
+            />
+          ) : null}
+          {quotedToastCount > 0 ? (
+            <View
+              pointerEvents="none"
+              className="absolute inset-x-6 z-50"
+              style={{ bottom: insets.bottom + 12 }}
+            >
+              <Toast message={gt`Quoted in draft`} singleLine />
+            </View>
+          ) : Platform.OS === "ios" && mediaActions.saved ? (
+            <View
+              pointerEvents="none"
+              className="absolute inset-x-6 z-50"
+              style={{ bottom: insets.bottom + 12 }}
+            >
+              <Toast message={gt`Saved to Photos`} singleLine />
+            </View>
+          ) : null}
+          <FilePreviewModal
+            source={fullScreenPreview}
+            onRequestClose={() => setFullScreenPreview(null)}
           />
-        ) : null}
-      </ScreenContent>
-      <FilePreviewModal
-        source={fullScreenPreview}
-        onRequestClose={() => setFullScreenPreview(null)}
+        </>
+      }
+    >
+      <FileContent
+        key={previewKey}
+        activeMode={resolvedActiveMode}
+        cwd={cwd}
+        environmentId={environmentId}
+        previewUri={previewUri}
+        previewFailure={assetPreview._tag === "Failure" ? assetPreview.reason : null}
+        onRetryPreview={handleRetryPreview}
+        videoSource={videoSource}
+        mediaSource={mediaSource}
+        resolveVideoUri={assetPreview.refresh}
+        fileContents={fileContents}
+        fileError={decodedTextPending ? null : fileQuery.error}
+        initialLine={targetLine}
+        relativePath={relativePath}
+        threadId={threadId}
+        truncated={fileTruncated}
+        selectable={selectingText}
+        selectedRowIds={canQuoteLines ? commentSelection.selectedRowIds : undefined}
+        onPressLine={
+          canQuoteLines
+            ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
+            : undefined
+        }
+        onRefresh={() => {
+          setFileRefreshCount((count) => count + 1);
+          return fileQuery.refresh();
+        }}
       />
-      {quotedToastCount > 0 ? (
-        <View
-          pointerEvents="none"
-          className="absolute inset-x-6 z-50"
-          style={{ bottom: insets.bottom + 12 }}
-        >
-          <Toast message={gt`Quoted in draft`} singleLine />
-        </View>
-      ) : Platform.OS === "ios" && mediaActions.saved ? (
-        <View
-          pointerEvents="none"
-          className="absolute inset-x-6 z-50"
-          style={{ bottom: insets.bottom + 12 }}
-        >
-          <Toast message={gt`Saved to Photos`} singleLine />
-        </View>
-      ) : null}
-    </View>,
+    </FloatingScreen>,
   );
 }

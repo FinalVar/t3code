@@ -11,8 +11,8 @@ import { Platform, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ControlPill } from "../../components/ui/ControlPill";
+import { FloatingScreen } from "../../components/ui/FloatingScreen";
 import { Menu } from "../../components/ui/Menu";
-import { useContentTopInset } from "../../components/ui/useBarInset";
 
 import { useAppForeground } from "../../lib/appState";
 
@@ -56,18 +56,19 @@ export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenPr
 function BrowserUnavailableScreen({ onClose }: { readonly onClose: () => void }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const contentTopInset = useContentTopInset();
   return (
-    <View
-      className="flex-1 bg-sheet"
-      style={{ paddingTop: contentTopInset, paddingBottom: insets.bottom }}
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <SheetHeader
+          title={gt({ context: "screen title" })`Browser`}
+          onClose={onClose}
+          accessibilityLabel={gt`Close browser`}
+        />
+      }
     >
-      <SheetHeader
-        title={gt({ context: "screen title" })`Browser`}
-        onClose={onClose}
-        accessibilityLabel={gt`Close browser`}
-      />
-    </View>
+      <View className="flex-1" style={{ paddingBottom: insets.bottom }} />
+    </FloatingScreen>
   );
 }
 

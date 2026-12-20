@@ -330,6 +330,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       {options}
       {searching ? (
         <View
+          pointerEvents={floating ? "box-none" : undefined}
           className={floating ? undefined : "border-b border-header-border bg-header"}
           // Match Material TopAppBar's 4dp icon inset on sides with an action button; pad bare field sides to 16dp.
           style={{
@@ -340,23 +341,46 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             borderBottomWidth: floating || props.hideBottomBorder ? 0 : undefined,
           }}
         >
-          <View className="flex-row items-center gap-1" style={{ height }}>
+          <View
+            pointerEvents={floating ? "box-none" : undefined}
+            className={floating ? "flex-row items-center gap-2" : "flex-row items-center gap-1"}
+            style={{ height }}
+          >
             {searchLeading ? (
               <HeaderButtonGroup floating={floating} edge="start">
                 {searchLeading}
               </HeaderButtonGroup>
             ) : null}
             {searchField}
-            {inBottomSheet && props.refresh ? (
-              <ScreenHeaderButton
-                accessibilityLabel={props.refresh.accessibilityLabel}
-                disabled={props.refresh.disabled}
-                icon="arrow.clockwise"
-                onPress={props.refresh.onPress}
-              />
+            {hasTrailingSearchControl ? (
+              floating ? (
+                <HeaderButtonGroup floating edge="end">
+                  {inBottomSheet && props.refresh ? (
+                    <ScreenHeaderButton
+                      accessibilityLabel={props.refresh.accessibilityLabel}
+                      disabled={props.refresh.disabled}
+                      icon="arrow.clockwise"
+                      onPress={props.refresh.onPress}
+                    />
+                  ) : null}
+                  {menuView}
+                  {inline ? confirmButton : null}
+                </HeaderButtonGroup>
+              ) : (
+                <>
+                  {inBottomSheet && props.refresh ? (
+                    <ScreenHeaderButton
+                      accessibilityLabel={props.refresh.accessibilityLabel}
+                      disabled={props.refresh.disabled}
+                      icon="arrow.clockwise"
+                      onPress={props.refresh.onPress}
+                    />
+                  ) : null}
+                  {menuView}
+                  {inline ? confirmButton : null}
+                </>
+              )
             ) : null}
-            {menuView}
-            {inline ? confirmButton : null}
           </View>
         </View>
       ) : (

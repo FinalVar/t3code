@@ -6,6 +6,7 @@ import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { AppBar } from "../../../components/ui/AppBar";
+import { FloatingScreen } from "../../../components/ui/FloatingScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   letterStopNotes,
@@ -132,26 +133,31 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
   const { appearance, setCodeWordBreak } = useAppearancePreferences();
   const notes = stop ? letterStopNotes(stop).lettered : [];
   return (
-    <View className="flex-1 bg-screen">
-      <AppBar
-        title={gt`Stop ${{ position: route.params.position + 1 }} of ${{ total: guide?.stops.length ?? "…" }}`}
-        onBack={() => navigation.goBack()}
-        menus={[
-          {
-            title: gt`Guide options`,
-            icon: "ellipsis",
-            items: [
-              {
-                id: "word-wrap",
-                title: gt`Word wrap`,
-                icon: "text.alignleft",
-                selected: appearance.codeWordBreak,
-                onPress: () => setCodeWordBreak(!appearance.codeWordBreak),
-              },
-            ],
-          },
-        ]}
-      />
+    <FloatingScreen
+      surface="screen"
+      header={
+        <AppBar
+          title={gt`Stop ${{ position: route.params.position + 1 }} of ${{ total: guide?.stops.length ?? "…" }}`}
+          onBack={() => navigation.goBack()}
+          hideBottomBorder
+          menus={[
+            {
+              title: gt`Guide options`,
+              icon: "ellipsis",
+              items: [
+                {
+                  id: "word-wrap",
+                  title: gt`Word wrap`,
+                  icon: "text.alignleft",
+                  selected: appearance.codeWordBreak,
+                  onPress: () => setCodeWordBreak(!appearance.codeWordBreak),
+                },
+              ],
+            },
+          ]}
+        />
+      }
+    >
       <PullRequestMarkdownRepository params={route.params} changeRequest={detail.data}>
         <ScreenScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -314,7 +320,7 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
           </View>
         </ScreenScrollView>
       </PullRequestMarkdownRepository>
-    </View>
+    </FloatingScreen>
   );
 }
 

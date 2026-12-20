@@ -23,6 +23,7 @@ import { ComposerSurface } from "../../components/ComposerSurface";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { GlassSurface } from "../../components/ui/GlassSurface";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
@@ -237,13 +238,8 @@ export function ComposerDictationError(props: {
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(note);
   }, [note, session]);
   if (!props.error) return null;
-  return (
-    <View
-      className={cn(
-        "min-w-0 flex-row items-center gap-2 px-4 py-3",
-        props.floating && "rounded-3xl border border-border bg-card",
-      )}
-    >
+  const content = (
+    <>
       <Text
         accessibilityLiveRegion="polite"
         accessibilityRole={heardNothing ? undefined : "alert"}
@@ -270,8 +266,21 @@ export function ComposerDictationError(props: {
           />
         </Pressable>
       )}
-    </View>
+    </>
   );
+  if (props.floating) {
+    return (
+      <GlassSurface
+        fallbackClassName="bg-card"
+        cornerRadius={24}
+        className="min-w-0 flex-row items-center gap-2 px-4 py-3"
+        style={{ borderRadius: 24 }}
+      >
+        {content}
+      </GlassSurface>
+    );
+  }
+  return <View className="min-w-0 flex-row items-center gap-2 px-4 py-3">{content}</View>;
 }
 
 /**

@@ -11,9 +11,8 @@ import {
   type EnvironmentMachineKind,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
-import { useNavigation } from "@react-navigation/native";
+import { listSearchMode, type AppBarMenu } from "../../components/ui/AppBar";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { AppBar, listSearchMode } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { T, useGT } from "gt-react-native";
 import { useMemo, useRef, type ComponentProps } from "react";
@@ -33,92 +32,76 @@ import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import type { ArchivedThreadGroup, ArchivedThreadSortOrder } from "./archivedThreadList";
-import { SettingsScreenContent } from "../settings/components/SettingsScreen";
+import { SettingsScreen, useSettingsBarOverlap } from "../settings/components/SettingsScreen";
 
 export interface ArchivedThreadsHeaderEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
 }
 
-function ArchivedThreadsHeader(props: {
-  readonly environments: ReadonlyArray<ArchivedThreadsHeaderEnvironment>;
-  readonly searchQuery: string;
-  readonly selectedEnvironmentId: EnvironmentId | null;
-  readonly sortOrder: ArchivedThreadSortOrder;
-  readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-  readonly onRefresh: () => void;
-  readonly onSearchQueryChange: (query: string) => void;
-  readonly onSortOrderChange: (sortOrder: ArchivedThreadSortOrder) => void;
-}) {
-  const navigation = useNavigation();
-  const gt = useGT();
-  const { width } = useWindowDimensions();
+function buildArchivedThreadsMenus(
+  gt: ReturnType<typeof useGT>,
+  props: {
+    readonly environments: ReadonlyArray<ArchivedThreadsHeaderEnvironment>;
+    readonly selectedEnvironmentId: EnvironmentId | null;
+    readonly sortOrder: ArchivedThreadSortOrder;
+    readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
+    readonly onRefresh: () => void;
+    readonly onSortOrderChange: (sortOrder: ArchivedThreadSortOrder) => void;
+  },
+): ReadonlyArray<AppBarMenu> {
   const hasCustomFilter = props.selectedEnvironmentId !== null || props.sortOrder !== "newest";
-  return (
-    <AppBar
-      title={gt`Archived threads`}
-      onBack={() => navigation.goBack()}
-      search={{
-        value: props.searchQuery,
-        onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search archived threads`,
-        compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
-        mode: listSearchMode,
-        compactToolbar: width < 700,
-      }}
-      menus={[
+  return [
+    {
+      title: gt`Archived thread options`,
+      icon: hasCustomFilter
+        ? "line.3.horizontal.decrease.circle.fill"
+        : "line.3.horizontal.decrease.circle",
+      items: [
         {
-          title: gt`Archived thread options`,
-          icon: hasCustomFilter
-            ? "line.3.horizontal.decrease.circle.fill"
-            : "line.3.horizontal.decrease.circle",
+          id: "environment",
+          title: gt({ context: "filter menu heading" })`Environment`,
           items: [
             {
-              id: "environment",
-              title: gt({ context: "filter menu heading" })`Environment`,
-              items: [
-                {
-                  id: "all-environments",
-                  title: gt`All environments`,
-                  selected: props.selectedEnvironmentId === null,
-                  onPress: () => props.onEnvironmentChange(null),
-                },
-                ...props.environments.map((environment) => ({
-                  id: `environment:${environment.environmentId}`,
-                  title: environment.label,
-                  selected: props.selectedEnvironmentId === environment.environmentId,
-                  onPress: () => props.onEnvironmentChange(environment.environmentId),
-                })),
-              ],
+              id: "all-environments",
+              title: gt`All environments`,
+              selected: props.selectedEnvironmentId === null,
+              onPress: () => props.onEnvironmentChange(null),
+            },
+            ...props.environments.map((environment) => ({
+              id: `environment:${environment.environmentId}`,
+              title: environment.label,
+              selected: props.selectedEnvironmentId === environment.environmentId,
+              onPress: () => props.onEnvironmentChange(environment.environmentId),
+            })),
+          ],
+        },
+        {
+          id: "sort",
+          title: gt`Sort by archived date`,
+          items: [
+            {
+              id: "sort:newest",
+              title: gt`Newest first`,
+              selected: props.sortOrder === "newest",
+              onPress: () => props.onSortOrderChange("newest"),
             },
             {
-              id: "sort",
-              title: gt`Sort by archived date`,
-              items: [
-                {
-                  id: "sort:newest",
-                  title: gt`Newest first`,
-                  selected: props.sortOrder === "newest",
-                  onPress: () => props.onSortOrderChange("newest"),
-                },
-                {
-                  id: "sort:oldest",
-                  title: gt`Oldest first`,
-                  selected: props.sortOrder === "oldest",
-                  onPress: () => props.onSortOrderChange("oldest"),
-                },
-              ],
-            },
-            {
-              id: "refresh",
-              title: gt`Refresh archived threads`,
-              onPress: props.onRefresh,
+              id: "sort:oldest",
+              title: gt`Oldest first`,
+              selected: props.sortOrder === "oldest",
+              onPress: () => props.onSortOrderChange("oldest"),
             },
           ],
         },
-      ]}
-    />
-  );
+        {
+          id: "refresh",
+          title: gt`Refresh archived threads`,
+          onPress: props.onRefresh,
+        },
+      ],
+    },
+  ];
 }
 
 type ArchivedThreadListItem =
@@ -410,54 +393,54 @@ export function ArchivedThreadsScreen(props: {
     );
   }, [gt, isFiltered, isInitialLoad]);
 
-  return (
-    // Without this native container, formSheet resizing mistakes the background for a header and collapses the list.
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <ArchivedThreadsHeader
-        environments={props.environments}
-        searchQuery={props.searchQuery}
-        onEnvironmentChange={props.onEnvironmentChange}
-        onRefresh={props.onRefresh}
-        onSearchQueryChange={props.onSearchQueryChange}
-        onSortOrderChange={props.onSortOrderChange}
-        selectedEnvironmentId={props.selectedEnvironmentId}
-        sortOrder={props.sortOrder}
-      />
+  const { width } = useWindowDimensions();
+  const barOverlap = useSettingsBarOverlap();
 
-      <SettingsScreenContent>
-        <GestureDetector gesture={archiveScrollGesture}>
-          <LegendList
-            renderScrollComponent={NativeScrollView}
-            className="flex-1"
-            contentContainerStyle={{
-              paddingBottom: Platform.OS === "ios" ? 32 : Math.max(insets.bottom, 16) + 16,
-              paddingHorizontal: 16,
-              paddingTop: 16,
-            }}
-            contentInsetAdjustmentBehavior="automatic"
-            data={listItems}
-            estimatedItemSize={62}
-            getItemType={(item) => item.kind}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            keyExtractor={(item) => item.key}
-            ListEmptyComponent={listEmptyComponent}
-            ListHeaderComponent={
-              props.error ? <ArchiveError message={props.error} onRetry={props.onRefresh} /> : null
-            }
-            onScrollBeginDrag={() => openSwipeableRef.current?.close()}
-            refreshControl={
-              <RefreshControl
-                onRefresh={props.onRefresh}
-                refreshing={props.isLoading && !isInitialLoad}
-                tintColorClassName={String("accent-icon")}
-              />
-            }
-            renderItem={renderListItem}
-            showsVerticalScrollIndicator={false}
-          />
-        </GestureDetector>
-      </SettingsScreenContent>
-    </View>
+  return (
+    <SettingsScreen
+      title={gt`Archived threads`}
+      search={{
+        value: props.searchQuery,
+        onChangeText: props.onSearchQueryChange,
+        placeholder: gt`Search archived threads`,
+        compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
+        mode: listSearchMode,
+        compactToolbar: width < 700,
+      }}
+      menus={buildArchivedThreadsMenus(gt, props)}
+    >
+      <GestureDetector gesture={archiveScrollGesture}>
+        <LegendList
+          renderScrollComponent={NativeScrollView}
+          className="flex-1"
+          contentContainerStyle={{
+            paddingBottom: Platform.OS === "ios" ? 32 : Math.max(insets.bottom, 16) + 16,
+            paddingHorizontal: 16,
+            paddingTop: 16 + barOverlap,
+          }}
+          contentInsetAdjustmentBehavior="automatic"
+          data={listItems}
+          estimatedItemSize={62}
+          getItemType={(item) => item.kind}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={(item) => item.key}
+          ListEmptyComponent={listEmptyComponent}
+          ListHeaderComponent={
+            props.error ? <ArchiveError message={props.error} onRetry={props.onRefresh} /> : null
+          }
+          onScrollBeginDrag={() => openSwipeableRef.current?.close()}
+          refreshControl={
+            <RefreshControl
+              onRefresh={props.onRefresh}
+              refreshing={props.isLoading && !isInitialLoad}
+              tintColorClassName={String("accent-icon")}
+            />
+          }
+          renderItem={renderListItem}
+          showsVerticalScrollIndicator={false}
+        />
+      </GestureDetector>
+    </SettingsScreen>
   );
 }

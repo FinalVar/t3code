@@ -40,10 +40,11 @@ import {
   part,
 } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { AppBar } from "../../components/ui/AppBar";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { useContentBottomInset, useContentTopInset } from "../../components/ui/useBarInset";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -401,6 +402,7 @@ function ZipArchiveHeader(props: {
       onBack={() => {
         if (navigation.canGoBack()) navigation.goBack();
       }}
+      hideBottomBorder
       actions={[
         { accessibilityLabel: gt`Save ZIP`, icon: "square.and.arrow.up", onPress: props.onSave },
         ...(props.onRemove
@@ -531,7 +533,10 @@ function ZipArchiveList(props: {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         extraData={collapsed}
-        contentContainerStyle={{ paddingBottom: 4 }}
+        contentContainerStyle={{
+          paddingTop: Platform.OS === "android" ? props.headerInset : 0,
+          paddingBottom: 4,
+        }}
         ListHeaderComponent={
           <View className="px-4 pt-3 pb-2.5">
             <View className="h-[38px] flex-row items-center gap-2 rounded-[10px] bg-subtle px-3">
@@ -624,35 +629,56 @@ export function ZipArchiveView(props: {
   const selected = selection && selection.archive === archive ? selection.entry : null;
   const entryOpen = selected !== null;
   usePreventRemove(entryOpen, () => setSelection(null));
-  const headerInset = useContentTopInset();
+  const iosHeaderInset = useContentTopInset();
+  const androidHeaderInset = useFloatingScreenInset();
+  const headerInset = Platform.OS === "android" ? androidHeaderInset : iosHeaderInset;
   return (
-    <View className="flex-1 bg-sheet">
-      {entryOpen ? null : (
-        <ZipArchiveHeader
-          name={props.name}
-          subtitle={
-            archive
-              ? props.sizeBytes > 0
-                ? gt`${plural(
-                    { count: archive.fileCount },
-                    {
-                      one: part`${{ count: archive.fileCount }} file · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
-                      other: part`${{ count: archive.fileCount }} files · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
-                    },
-                  )}`
-                : gt`${plural(
-                    { count: archive.fileCount },
-                    {
-                      one: part`${{ count: archive.fileCount }} file`,
-                      other: part`${{ count: archive.fileCount }} files`,
-                    },
-                  )}`
-              : props.subtitle
-          }
-          onSave={props.onSave}
-          onRemove={props.onRemove}
-        />
-      )}
+    <FloatingScreen
+      surface="sheet"
+      header={
+        entryOpen ? null : (
+          <ZipArchiveHeader
+            name={props.name}
+            subtitle={
+              archive
+                ? props.sizeBytes > 0
+                  ? gt`${plural(
+                      { count: archive.fileCount },
+                      {
+                        one: part`${{ count: archive.fileCount }} file · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
+                        other: part`${{ count: archive.fileCount }} files · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`,
+                      },
+                    )}`
+                  : gt`${plural(
+                      { count: archive.fileCount },
+                      {
+                        one: part`${{ count: archive.fileCount }} file`,
+                        other: part`${{ count: archive.fileCount }} files`,
+                      },
+                    )}`
+                : props.subtitle
+            }
+            onSave={props.onSave}
+            onRemove={props.onRemove}
+          />
+        )
+      }
+      overlay={
+        selected ? (
+          <View className="absolute inset-0 z-20">
+            <ZipEntryView
+              key={selected.path}
+              archiveName={props.name}
+              entry={selected}
+              environmentId={props.environmentId}
+              draftKey={props.draftKey}
+              maxAttachmentBytes={props.maxAttachmentBytes}
+              onBack={() => setSelection(null)}
+            />
+          </View>
+        ) : null
+      }
+    >
       {state.status === "ready" ? (
         <ZipArchiveList
           archive={state.archive}
@@ -687,20 +713,7 @@ export function ZipArchiveView(props: {
           )}
         </View>
       )}
-      {selected ? (
-        <View className="absolute inset-0">
-          <ZipEntryView
-            key={selected.path}
-            archiveName={props.name}
-            entry={selected}
-            environmentId={props.environmentId}
-            draftKey={props.draftKey}
-            maxAttachmentBytes={props.maxAttachmentBytes}
-            onBack={() => setSelection(null)}
-          />
-        </View>
-      ) : null}
-    </View>
+    </FloatingScreen>
   );
 }
 
@@ -881,53 +894,77 @@ function ZipEntryView(props: {
     hasEnvironment: props.environmentId !== null,
     rendered,
   });
+  const androidBarInset = useFloatingScreenInset();
   const folders = entry.path.split("/").slice(0, -1);
   const subtitle = `${[props.archiveName, ...folders].join(" / ")} · ${formatAttachmentSize(entry.sizeBytes, messages, locale)}`;
   return (
-    <View className="flex-1 bg-sheet">
-      <AppBar
-        title={entry.name}
-        subtitle={subtitle}
-        onBack={props.onBack}
-        menus={[
-          {
-            title: gt`File actions`,
-            icon: "ellipsis",
-            items: [
-              ...(renderedMode
-                ? [
-                    {
-                      id: "toggle-rendered",
-                      title: rendered ? gt`Show source` : gt`Show preview`,
-                      icon: rendered ? "doc.text" : "eye",
-                      onPress: () => setRendered((value) => !value),
-                    },
-                  ]
-                : []),
-              ...(canAddToChat
-                ? [
-                    {
-                      id: "add-to-chat",
-                      title: gt`Add to chat`,
-                      icon: "plus.bubble",
-                      disabled: busy !== null,
-                      onPress: addToChat,
-                    },
-                  ]
-                : []),
-              {
-                id: "save",
-                title: gt`Save file`,
-                icon: "square.and.arrow.up",
-                disabled: busy !== null,
-                onPress: save,
-              },
-            ],
-          },
-        ]}
-      />
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={entry.name}
+          subtitle={subtitle}
+          onBack={props.onBack}
+          hideBottomBorder
+          menus={[
+            {
+              title: gt`File actions`,
+              icon: "ellipsis",
+              items: [
+                ...(renderedMode
+                  ? [
+                      {
+                        id: "toggle-rendered",
+                        title: rendered ? gt`Show source` : gt`Show preview`,
+                        icon: rendered ? "doc.text" : "eye",
+                        onPress: () => setRendered((value) => !value),
+                      },
+                    ]
+                  : []),
+                ...(canAddToChat
+                  ? [
+                      {
+                        id: "add-to-chat",
+                        title: gt`Add to chat`,
+                        icon: "plus.bubble",
+                        disabled: busy !== null,
+                        onPress: addToChat,
+                      },
+                    ]
+                  : []),
+                {
+                  id: "save",
+                  title: gt`Save file`,
+                  icon: "square.and.arrow.up",
+                  disabled: busy !== null,
+                  onPress: save,
+                },
+              ],
+            },
+          ]}
+        />
+      }
+      overlay={
+        viewerKind && uri && viewerOpen ? (
+          <FilePreviewModal
+            source={{ kind: viewerKind, name: entry.name, mimeType, uri }}
+            onOpenError={(error) => {
+              pendingViewerError.current = nativeViewerErrorMessage(error, messages);
+            }}
+            onRequestClose={() => {
+              setViewerError(pendingViewerError.current);
+              pendingViewerError.current = null;
+              setViewerOpen(false);
+            }}
+          />
+        ) : null
+      }
+    >
       {content.status === "failed" ? (
-        <ScrollView contentContainerClassName="flex-grow items-center justify-center px-6">
+        <ScrollView
+          contentContainerClassName="flex-grow items-center justify-center px-6"
+          contentContainerStyle={androidBarInset > 0 ? { paddingTop: androidBarInset } : undefined}
+        >
           <EmptyState
             variant="plain"
             title={
@@ -950,7 +987,10 @@ function ZipEntryView(props: {
         </ScrollView>
       ) : viewerKind && uri && !viewerOpen ? (
         // Closing the viewer stays here so Save and Add to chat remain reachable.
-        <View className="flex-1 items-center justify-center bg-sheet px-6">
+        <View
+          className="flex-1 items-center justify-center bg-sheet px-6"
+          style={androidBarInset > 0 ? { paddingTop: androidBarInset } : undefined}
+        >
           <EmptyState
             title={viewerError ? gt`No preview for this file` : entry.name}
             detail={viewerError ?? gt`Open it in the file viewer, save it, or add it to chat.`}
@@ -979,19 +1019,6 @@ function ZipEntryView(props: {
           onOpenNative={openViewer}
         />
       )}
-      {viewerKind && uri && viewerOpen ? (
-        <FilePreviewModal
-          source={{ kind: viewerKind, name: entry.name, mimeType, uri }}
-          onOpenError={(error) => {
-            pendingViewerError.current = nativeViewerErrorMessage(error, messages);
-          }}
-          onRequestClose={() => {
-            setViewerError(pendingViewerError.current);
-            pendingViewerError.current = null;
-            setViewerOpen(false);
-          }}
-        />
-      ) : null}
-    </View>
+    </FloatingScreen>
   );
 }

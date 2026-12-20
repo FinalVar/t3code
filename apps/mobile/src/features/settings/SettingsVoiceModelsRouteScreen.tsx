@@ -68,7 +68,7 @@ export function SettingsVoiceModelsRouteScreen({
       query={query}
       onQueryChange={setQuery}
     >
-      {({ paddingBottom }) => (
+      {({ paddingTop, paddingBottom }) => (
         <LegendList
           renderScrollComponent={NativeScrollView}
           data={models}
@@ -82,7 +82,7 @@ export function SettingsVoiceModelsRouteScreen({
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop, paddingBottom }}
           ListHeaderComponent={
             voice.canManage ? undefined : (
               <Text className="pb-3 text-xs text-foreground-muted">

@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { compareTimestamps, relativeTime } from "../../lib/time";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -53,6 +54,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const gt = useGT();
   const messages = useMessages();
   const insets = useSafeAreaInsets();
+  const androidBarInset = useFloatingScreenInset();
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
   const bottomInset = keyboardVisible ? 8 : Math.max(insets.bottom, 12);
   const activity = useEnvironmentQuery(composerPullRequests.activity(target));
@@ -177,163 +179,173 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
           pendingTop.current = null;
         }}
       >
-        <AppBar
-          title={gt`Discussion`}
-          subtitle={`#${params.number}`}
-          onBack={() => navigation.goBack()}
-          actions={
-            permissions.canResolve && thread
-              ? [
-                  {
-                    accessibilityLabel: resolveLabel,
-                    icon: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
-                    disabled: busy || activity.isPending,
-                    onPress: () => void toggleResolved(),
-                  },
-                ]
-              : []
+        <FloatingScreen
+          surface="screen"
+          header={
+            <AppBar
+              title={gt`Discussion`}
+              subtitle={`#${params.number}`}
+              onBack={() => navigation.goBack()}
+              hideBottomBorder
+              actions={
+                permissions.canResolve && thread
+                  ? [
+                      {
+                        accessibilityLabel: resolveLabel,
+                        icon: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
+                        disabled: busy || activity.isPending,
+                        onPress: () => void toggleResolved(),
+                      },
+                    ]
+                  : []
+              }
+            />
           }
-        />
-        <ScrollViewMarker style={{ flex: 1 }}>
-          <ScrollView
-            ref={scrollRef}
-            onContentSizeChange={() => {
-              if (pendingTop.current === null) return;
-              scrollRef.current?.scrollTo({ y: pendingTop.current, animated: false });
-              pendingTop.current = null;
-            }}
-            className="flex-1"
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              padding: 20,
-              paddingBottom: canReply ? composerHeight + bottomInset + 24 : 24,
-            }}
-          >
-            {activity.isPending && !thread ? <AppActivityIndicator /> : null}
-            {thread ? (
-              <View className="gap-2 pb-4">
-                {thread.path === null ? null : (
-                  <Text selectable className="font-mono text-xs text-foreground-muted">
-                    {thread.path}
-                    {thread.line ? `:${thread.line}` : ""}
-                  </Text>
-                )}
-                <Text className="text-xs text-foreground-muted">
-                  {thread.isResolved
-                    ? gt({ context: "review thread state" })`Resolved`
-                    : gt({ context: "review thread state" })`Unresolved`}
-                  {thread.isOutdated
-                    ? ` · ${gt({ context: "review thread state" })`Outdated`}`
-                    : ""}
-                </Text>
-                {filePath === null ? null : (
-                  <Button
-                    label={gt`View file diff`}
-                    onPress={() =>
-                      navigation.navigate("PullRequestFile", { ...params, path: filePath })
-                    }
-                  />
-                )}
-              </View>
-            ) : !activity.isPending ? (
-              <Text>
-                <T>This discussion is no longer available.</T>
-              </Text>
-            ) : null}
-            {comments.map((comment) => (
+          overlay={
+            canReply ? (
               <View
-                key={comment.id}
-                onLayout={(event) => {
-                  if (
-                    anchor === null ||
-                    !pullRequestAnchorMatchesUrl(anchor, comment.url) ||
-                    positionedComment.current === comment.id
-                  )
-                    return;
-                  positionedComment.current = comment.id;
-                  pendingTop.current = event.nativeEvent.layout.y;
-                  scrollRef.current?.scrollTo({ y: pendingTop.current, animated: false });
-                }}
-                className={
-                  anchor !== null && pullRequestAnchorMatchesUrl(anchor, comment.url)
-                    ? "-mx-3 gap-3 rounded-2xl border border-primary bg-primary/10 px-3 py-4"
-                    : "gap-3 border-b border-border-subtle py-4"
-                }
+                className="absolute inset-x-4 bottom-0 gap-2"
+                style={{ paddingBottom: bottomInset }}
               >
-                <View className="flex-row items-center gap-2">
-                  <PullRequestAvatar actor={comment.author} size={28} />
-                  <Text className="min-w-0 flex-1 text-sm font-t3-medium">
-                    {comment.author?.login ?? gt`Unknown author`}
-                  </Text>
-                  <Text className="text-2xs text-foreground-muted">
-                    {relativeTime(comment.createdAt, undefined, messages)}
-                  </Text>
-                </View>
-                <PullRequestMarkdown markdown={comment.body} />
-                <PullRequestCommentFooter
-                  params={params}
-                  comment={{ ...comment, kind: "review-comment" }}
-                  permissions={permissions}
-                  onChanged={refresh}
-                  onEdit={() => {
-                    if (extra.some((loaded) => loaded.id === comment.id))
-                      extraEdited.current = true;
-                  }}
-                />
+                <PullRequestCompletionSuggestions completions={completions} />
+                <GlassSurface
+                  chrome="none"
+                  onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
+                  className="flex-row items-end gap-1 p-1"
+                >
+                  <TextInput
+                    accessibilityLabel={gt`Discussion reply`}
+                    selection={completions.selection}
+                    onSelectionChange={completions.onSelectionChange}
+                    onBlur={completions.onBlur}
+                    multiline
+                    maxLength={65536}
+                    placeholder={gt`Reply…`}
+                    placeholderTextColorClassName="accent-foreground-muted"
+                    value={body}
+                    onChangeText={setBody}
+                    editable={!busy}
+                    className="max-h-36 min-h-12 min-w-0 flex-1 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
+                  />
+                  <View>
+                    <Button
+                      label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
+                      tone="contrast"
+                      disabled={busy || !body.trim()}
+                      onPress={() => void post()}
+                    />
+                  </View>
+                </GlassSurface>
               </View>
-            ))}
-            {nextCursor ? (
-              <Button
-                label={busy ? gt`Loading…` : gt`Load more replies`}
-                disabled={busy}
-                onPress={() => void more()}
-              />
-            ) : null}
-            {error || activity.error ? (
-              <Text selectable className="py-4 text-sm text-danger-foreground">
-                {error ?? activity.error}
-              </Text>
-            ) : null}
-            {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}
-          </ScrollView>
-        </ScrollViewMarker>
-        {canReply ? (
-          <View
-            className="absolute inset-x-4 bottom-0 gap-2"
-            style={{ paddingBottom: bottomInset }}
-          >
-            <PullRequestCompletionSuggestions completions={completions} />
-            <GlassSurface
-              chrome="none"
-              onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
-              className="flex-row items-end gap-1 p-1"
+            ) : null
+          }
+        >
+          <ScrollViewMarker style={{ flex: 1 }}>
+            <ScrollView
+              ref={scrollRef}
+              onContentSizeChange={() => {
+                if (pendingTop.current === null) return;
+                scrollRef.current?.scrollTo({ y: pendingTop.current, animated: false });
+                pendingTop.current = null;
+              }}
+              className="flex-1"
+              contentInsetAdjustmentBehavior="automatic"
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                paddingHorizontal: 20,
+                paddingTop: 20 + androidBarInset,
+                paddingBottom: canReply ? composerHeight + bottomInset + 24 : 24,
+              }}
             >
-              <TextInput
-                accessibilityLabel={gt`Discussion reply`}
-                selection={completions.selection}
-                onSelectionChange={completions.onSelectionChange}
-                onBlur={completions.onBlur}
-                multiline
-                maxLength={65536}
-                placeholder={gt`Reply…`}
-                placeholderTextColorClassName="accent-foreground-muted"
-                value={body}
-                onChangeText={setBody}
-                editable={!busy}
-                className="max-h-36 min-h-12 min-w-0 flex-1 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
-              />
-              <View>
+              {activity.isPending && !thread ? <AppActivityIndicator /> : null}
+              {thread ? (
+                <View className="gap-2 pb-4">
+                  {thread.path === null ? null : (
+                    <Text selectable className="font-mono text-xs text-foreground-muted">
+                      {thread.path}
+                      {thread.line ? `:${thread.line}` : ""}
+                    </Text>
+                  )}
+                  <Text className="text-xs text-foreground-muted">
+                    {thread.isResolved
+                      ? gt({ context: "review thread state" })`Resolved`
+                      : gt({ context: "review thread state" })`Unresolved`}
+                    {thread.isOutdated
+                      ? ` · ${gt({ context: "review thread state" })`Outdated`}`
+                      : ""}
+                  </Text>
+                  {filePath === null ? null : (
+                    <Button
+                      label={gt`View file diff`}
+                      onPress={() =>
+                        navigation.navigate("PullRequestFile", { ...params, path: filePath })
+                      }
+                    />
+                  )}
+                </View>
+              ) : !activity.isPending ? (
+                <Text>
+                  <T>This discussion is no longer available.</T>
+                </Text>
+              ) : null}
+              {comments.map((comment) => (
+                <View
+                  key={comment.id}
+                  onLayout={(event) => {
+                    if (
+                      anchor === null ||
+                      !pullRequestAnchorMatchesUrl(anchor, comment.url) ||
+                      positionedComment.current === comment.id
+                    )
+                      return;
+                    positionedComment.current = comment.id;
+                    pendingTop.current = Math.max(0, event.nativeEvent.layout.y - androidBarInset);
+                    scrollRef.current?.scrollTo({ y: pendingTop.current, animated: false });
+                  }}
+                  className={
+                    anchor !== null && pullRequestAnchorMatchesUrl(anchor, comment.url)
+                      ? "-mx-3 gap-3 rounded-2xl border border-primary bg-primary/10 px-3 py-4"
+                      : "gap-3 border-b border-border-subtle py-4"
+                  }
+                >
+                  <View className="flex-row items-center gap-2">
+                    <PullRequestAvatar actor={comment.author} size={28} />
+                    <Text className="min-w-0 flex-1 text-sm font-t3-medium">
+                      {comment.author?.login ?? gt`Unknown author`}
+                    </Text>
+                    <Text className="text-2xs text-foreground-muted">
+                      {relativeTime(comment.createdAt, undefined, messages)}
+                    </Text>
+                  </View>
+                  <PullRequestMarkdown markdown={comment.body} />
+                  <PullRequestCommentFooter
+                    params={params}
+                    comment={{ ...comment, kind: "review-comment" }}
+                    permissions={permissions}
+                    onChanged={refresh}
+                    onEdit={() => {
+                      if (extra.some((loaded) => loaded.id === comment.id))
+                        extraEdited.current = true;
+                    }}
+                  />
+                </View>
+              ))}
+              {nextCursor ? (
                 <Button
-                  label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
-                  tone="contrast"
-                  disabled={busy || !body.trim()}
-                  onPress={() => void post()}
+                  label={busy ? gt`Loading…` : gt`Load more replies`}
+                  disabled={busy}
+                  onPress={() => void more()}
                 />
-              </View>
-            </GlassSurface>
-          </View>
-        ) : null}
+              ) : null}
+              {error || activity.error ? (
+                <Text selectable className="py-4 text-sm text-danger-foreground">
+                  {error ?? activity.error}
+                </Text>
+              ) : null}
+              {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}
+            </ScrollView>
+          </ScrollViewMarker>
+        </FloatingScreen>
       </KeyboardAvoidingView>
     </PullRequestMarkdownRepository>
   );

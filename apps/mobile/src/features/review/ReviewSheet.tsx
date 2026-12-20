@@ -17,7 +17,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, ScrollView, type NativeSyntheticEvent, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  type NativeSyntheticEvent,
+  StyleSheet,
+  View,
+} from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReduceMotionEnabled } from "../../lib/appState";
@@ -33,9 +40,9 @@ import {
   ContentStatus,
   contentStatusContainerStyle,
 } from "../../components/ui/ContentBand";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
+import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PaneListItem } from "../../components/ui/PaneListItem";
-import { ScreenContent } from "../../components/ui/ScreenContent";
-import { SheetPane } from "../../components/ui/SheetPane";
 import { Toast } from "../../components/ui/Toast";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadDraftForThread } from "../../state/use-thread-composer-state";
@@ -276,7 +283,12 @@ export function ReviewSelectionActionBar(props: {
         bottom: Math.max(props.bottomInset, 10) + 14,
       }}
     >
-      <View className="gap-2.5 rounded-[22px] border border-border bg-card p-3">
+      <GlassSurface
+        fallbackClassName="bg-card"
+        className="gap-2.5 p-3"
+        cornerRadius={22}
+        style={{ borderRadius: 22 }}
+      >
         <View className="flex-row items-center gap-2 pl-1">
           <View className="min-w-0 flex-1 flex-row items-center gap-2">
             <Text className="font-mono text-xs font-t3-bold text-foreground" numberOfLines={1}>
@@ -342,7 +354,7 @@ export function ReviewSelectionActionBar(props: {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </GlassSurface>
     </View>
   );
 }
@@ -440,6 +452,7 @@ function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFile
     onSelectFile(fileId);
   };
   const gt = useGT();
+  const androidBarInset = useFloatingScreenInset();
 
   const renderFile = ({ item }: { readonly item: ReviewNavigatorFile }) => (
     <ReviewFileNavigatorRow
@@ -450,33 +463,40 @@ function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFile
   );
 
   return (
-    <SheetPane>
-      <AppBar
-        title={gt`Changed files`}
-        subtitle={gt`${plural(
-          { count: files.length },
-          {
-            one: gtPart`${{ count: files.length }} file`,
-            other: gtPart`${{ count: files.length }} files`,
-          },
-        )}`}
-        hideBottomBorder
-      />
-      <ScreenContent insetHorizontal>
-        <LegendList
-          renderScrollComponent={NativeScrollView}
-          data={files}
-          // Rows keep their callback until extraData changes; it reads collapsed files.
-          extraData={[selectedFileId, handleSelectFile]}
-          keyExtractor={(file) => file.id}
-          estimatedItemSize={64}
-          recycleItems
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 8 }}
-          renderItem={renderFile}
+    <FloatingScreen
+      surface="sheet"
+      insetHorizontal
+      header={
+        <AppBar
+          title={gt`Changed files`}
+          subtitle={gt`${plural(
+            { count: files.length },
+            {
+              one: gtPart`${{ count: files.length }} file`,
+              other: gtPart`${{ count: files.length }} files`,
+            },
+          )}`}
+          hideBottomBorder
         />
-      </ScreenContent>
-    </SheetPane>
+      }
+    >
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={files}
+        // Rows keep their callback until extraData changes; it reads collapsed files.
+        extraData={[selectedFileId, handleSelectFile]}
+        keyExtractor={(file) => file.id}
+        estimatedItemSize={64}
+        recycleItems
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: 8,
+          paddingTop: 8 + androidBarInset,
+          paddingBottom: 8,
+        }}
+        renderItem={renderFile}
+      />
+    </FloatingScreen>
   );
 }
 
@@ -501,7 +521,9 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
   const { selectedThreadCwd } = useSelectedThreadWorktree();
-  const topContentInset = useContentTopInset();
+  const iosTopContentInset = useContentTopInset();
+  const androidBarInset = useFloatingScreenInset();
+  const topContentInset = Platform.OS === "android" ? androidBarInset : iosTopContentInset;
   const bottomContentInset = useSheetContentBottomInset();
 
   const {
@@ -818,26 +840,47 @@ export function ReviewSheet(props: ReviewSheetProps) {
           content={{ active: "changes", panes: [{ key: "changes", render: renderInspector }] }}
         />
       ) : null}
-      <ReviewHeader
-        environmentId={environmentId}
-        threadId={threadId}
-        title={headerTitleText}
-        subtitle={headerSubtitle}
-        androidSubtitle={androidHeaderSubtitle}
-        selectedThreadCwd={selectedThreadCwd}
-        sectionMenu={sectionMenu}
-        selectedSection={selectedSection}
-        showSectionToolbar={showSectionToolbar}
-        showChangedFilesToggle={showChangedFilesToggle}
-        selectedRepositoryKey={selectedRepository?.key ?? null}
-        onSelectRepository={handleSelectRepository}
-        fileFilter={fileFilter}
-        onRefresh={handlePullToRefresh}
-        onSelectSection={selectSection}
-        onReturnToThread={handleReturnToThread}
-      />
-
-      <ScreenContent>
+      <FloatingScreen
+        surface="sheet"
+        header={
+          <ReviewHeader
+            environmentId={environmentId}
+            threadId={threadId}
+            title={headerTitleText}
+            subtitle={headerSubtitle}
+            androidSubtitle={androidHeaderSubtitle}
+            selectedThreadCwd={selectedThreadCwd}
+            sectionMenu={sectionMenu}
+            selectedSection={selectedSection}
+            showSectionToolbar={showSectionToolbar}
+            showChangedFilesToggle={showChangedFilesToggle}
+            selectedRepositoryKey={selectedRepository?.key ?? null}
+            onSelectRepository={handleSelectRepository}
+            fileFilter={fileFilter}
+            onRefresh={handlePullToRefresh}
+            onSelectSection={selectSection}
+            onReturnToThread={handleReturnToThread}
+          />
+        }
+        overlay={
+          <>
+            <ReviewSelectionActionBar
+              bottomInset={insets.bottom}
+              action={commentSelection.selectionAction}
+              onClear={commentSelection.clearSelection}
+            />
+            {quotedToastCount > 0 ? (
+              <View
+                pointerEvents="none"
+                className="absolute inset-x-6 z-50"
+                style={{ bottom: insets.bottom + 12 }}
+              >
+                <Toast message={gt`Quoted in draft`} singleLine />
+              </View>
+            ) : null}
+          </>
+        }
+      >
         <View className="flex-1 bg-sheet">
           {showConnectionNotice ? (
             <View className="flex-1" style={{ paddingTop: topContentInset }}>
@@ -916,11 +959,15 @@ export function ReviewSheet(props: ReviewSheetProps) {
           ) : (
             <ScrollView
               key={fallbackScrollViewKey}
-              contentContainerStyle={
+              contentContainerStyle={[
                 parsedDiff.kind === "empty" || !selectedSection
                   ? contentStatusContainerStyle
-                  : undefined
-              }
+                  : undefined,
+                Platform.OS === "android" && {
+                  paddingTop: topContentInset,
+                  paddingBottom: effectiveBottomContentInset,
+                },
+              ]}
               contentInsetAdjustmentBehavior="never"
               contentInset={{ top: topContentInset, bottom: effectiveBottomContentInset }}
               contentOffset={{ x: 0, y: -topContentInset }}
@@ -977,22 +1024,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
               ) : null}
             </ScrollView>
           )}
-          <ReviewSelectionActionBar
-            bottomInset={insets.bottom}
-            action={commentSelection.selectionAction}
-            onClear={commentSelection.clearSelection}
-          />
-          {quotedToastCount > 0 ? (
-            <View
-              pointerEvents="none"
-              className="absolute inset-x-6 z-50"
-              style={{ bottom: insets.bottom + 12 }}
-            >
-              <Toast message={gt`Quoted in draft`} singleLine />
-            </View>
-          ) : null}
         </View>
-      </ScreenContent>
+      </FloatingScreen>
     </>
   );
 }

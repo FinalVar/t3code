@@ -47,17 +47,17 @@ export function AndroidWorkspaceSidebar() {
   if (enabled.length === 0) return <WorkspaceNoTabs />;
   return (
     <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>
-      <WorkspaceAppBarScope>
-        <WorkspaceTabPanes
-          tabs={NAVIGATION_TAB_ORDER}
-          selected={selectedTab}
-          renderTab={(tab) =>
-            tab === "threads" ? (
-              <WorkspaceThreadSidebar />
-            ) : tab === "usage" || tab === "workflows" ? (
-              <View className="flex-1 bg-screen" />
-            ) : tab === "issues" ? (
-              <WorkspaceTabsContext value={context}>
+      <WorkspaceTabsContext value={context}>
+        <WorkspaceAppBarScope>
+          <WorkspaceTabPanes
+            tabs={NAVIGATION_TAB_ORDER}
+            selected={selectedTab}
+            renderTab={(tab) =>
+              tab === "threads" ? (
+                <WorkspaceThreadSidebar />
+              ) : tab === "usage" || tab === "workflows" ? (
+                <View className="flex-1 bg-screen" />
+              ) : tab === "issues" ? (
                 <IssuesScreen
                   sidebar
                   selectedIssueKey={selectedIssue}
@@ -72,9 +72,7 @@ export function AndroidWorkspaceSidebar() {
                     </View>
                   )}
                 />
-              </WorkspaceTabsContext>
-            ) : (
-              <WorkspaceTabsContext value={context}>
+              ) : (
                 <PullRequestsScreen
                   sidebar
                   selectedPullRequestKey={selectedPullRequest}
@@ -89,11 +87,11 @@ export function AndroidWorkspaceSidebar() {
                     </View>
                   )}
                 />
-              </WorkspaceTabsContext>
-            )
-          }
-        />
-      </WorkspaceAppBarScope>
+              )
+            }
+          />
+        </WorkspaceAppBarScope>
+      </WorkspaceTabsContext>
     </AndroidHomeFabLayout>
   );
 }

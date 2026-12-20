@@ -143,7 +143,7 @@ export function PullRequestFilterSearchScreen({
       query={query}
       onQueryChange={setQuery}
     >
-      {({ paddingBottom }) => (
+      {({ paddingTop, paddingBottom }) => (
         <LegendList
           renderScrollComponent={NativeScrollView}
           data={rows}
@@ -157,7 +157,7 @@ export function PullRequestFilterSearchScreen({
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop, paddingBottom }}
           renderItem={({ item, index }) => (
             <SelectionRow
               title={item}

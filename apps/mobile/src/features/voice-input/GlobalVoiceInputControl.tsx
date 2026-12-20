@@ -1,14 +1,16 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Linking, Platform, Pressable, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { ActiveGlassScope, LiquidGlass, useHasLiquidGlass } from "../../components/ui/LiquidGlass";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
+import { cn } from "../../lib/cn";
 import { CompactVoiceWaveform, ComposerDictationError } from "./ComposerDictationControl";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
@@ -24,7 +26,11 @@ export function GlobalVoiceInputControl(props: { readonly children: ReactNode })
   const visible =
     resolveVoiceComposerPresentation(voice.state, resolveMessage).statusLabel !== null &&
     !voice.ownerFocused;
-  const pill = visible ? <EdgeDictationPill /> : null;
+  const pill = visible ? (
+    <ActiveGlassScope>
+      <EdgeDictationPill />
+    </ActiveGlassScope>
+  ) : null;
   return (
     <>
       <View className="flex-1">{props.children}</View>
@@ -43,6 +49,8 @@ function EdgeDictationPill() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { fabClearance } = useAndroidControlSizing();
+  const hasLiquidGlass = useHasLiquidGlass();
+  const androidGlass = Platform.OS === "android" && hasLiquidGlass;
   const gt = useGT();
   const resolveMessage = useMessages();
   const presentation = resolveVoiceComposerPresentation(
@@ -77,7 +85,10 @@ function EdgeDictationPill() {
     <View pointerEvents="box-none" className="absolute inset-0">
       <Animated.View
         entering={ENTERING}
-        className="absolute flex-row items-center gap-1 overflow-hidden rounded-l-full border border-r-0 border-border bg-card pl-1 pr-1.5 shadow-md shadow-black/10"
+        className={cn(
+          "absolute flex-row items-center gap-1 overflow-hidden rounded-l-full pl-1 pr-1.5",
+          !androidGlass && "border border-r-0 border-border bg-card shadow-md shadow-black/10",
+        )}
         style={{
           bottom,
           right: insets.right,
@@ -87,6 +98,14 @@ function EdgeDictationPill() {
             : null),
         }}
       >
+        {androidGlass ? (
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: -20 }}
+          >
+            <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} cornerRadius={18} />
+          </View>
+        ) : null}
         <Pressable
           accessibilityLabel={isError ? gt`Dismiss voice input error` : gt`Cancel dictation`}
           accessibilityRole="button"

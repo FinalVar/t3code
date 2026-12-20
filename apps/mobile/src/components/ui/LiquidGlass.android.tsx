@@ -2,7 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import { Hct } from "@material/material-color-utilities";
 import { AsyncResult } from "effect/reactivity";
 import { requireNativeView } from "expo";
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   findNodeHandle,
   processColor,
@@ -58,6 +66,39 @@ const GlassScopeContext = createContext<GlassScope | null>(null);
 // host) can still sample the screen it was opened from.
 const OverlayGlassScopeContext = createContext<GlassScope | null>(null);
 
+const activeTargetTags: number[] = [];
+const activeTargetListeners = new Set<() => void>();
+const noopSetTag = () => {};
+
+function emitActiveTarget() {
+  for (const listener of activeTargetListeners) listener();
+}
+
+function pushActiveTarget(tag: number) {
+  const existing = activeTargetTags.indexOf(tag);
+  if (existing !== -1) activeTargetTags.splice(existing, 1);
+  activeTargetTags.push(tag);
+  emitActiveTarget();
+}
+
+function removeActiveTarget(tag: number) {
+  const index = activeTargetTags.lastIndexOf(tag);
+  if (index === -1) return;
+  activeTargetTags.splice(index, 1);
+  emitActiveTarget();
+}
+
+function subscribeActiveTarget(listener: () => void) {
+  activeTargetListeners.add(listener);
+  return () => {
+    activeTargetListeners.delete(listener);
+  };
+}
+
+function getActiveTargetTag(): number | null {
+  return activeTargetTags.at(-1) ?? null;
+}
+
 /** Glass inside this scope samples the scope's target, which must not contain it. */
 export function LiquidGlassScope(props: { readonly children: ReactNode }) {
   const [tag, setTag] = useState<number | null>(null);
@@ -79,8 +120,23 @@ export function OverlayGlassScope(props: {
   readonly value: object | null;
   readonly children: ReactNode;
 }) {
+  const fallback = use(GlassScopeContext);
   return (
-    <GlassScopeContext value={props.value as GlassScope | null}>{props.children}</GlassScopeContext>
+    <GlassScopeContext value={(props.value as GlassScope | null) ?? fallback}>
+      {props.children}
+    </GlassScopeContext>
+  );
+}
+
+/** Lets a window-level overlay outside every screen scope sample the topmost mounted target. */
+export function ActiveGlassScope(props: { readonly children: ReactNode }) {
+  const existing = use(GlassScopeContext);
+  const tag = useSyncExternalStore(subscribeActiveTarget, getActiveTargetTag, getActiveTargetTag);
+  const scope = useMemo(() => existing ?? { tag, setTag: noopSetTag }, [existing, tag]);
+  return (
+    <GlassScopeContext value={scope}>
+      <OverlayGlassScopeContext value={scope}>{props.children}</OverlayGlassScopeContext>
+    </GlassScopeContext>
   );
 }
 
@@ -100,8 +156,13 @@ export function LiquidGlassTarget(props: ViewProps & { readonly children: ReactN
   const targetRef = useCallback(
     (view: ViewInstance | null) => {
       if (!view || !setTag) return;
-      setTag(findNodeHandle(view) ?? null);
-      return () => setTag(null);
+      const handle = findNodeHandle(view) ?? null;
+      setTag(handle);
+      if (handle !== null) pushActiveTarget(handle);
+      return () => {
+        setTag(null);
+        if (handle !== null) removeActiveTarget(handle);
+      };
     },
     [setTag],
   );

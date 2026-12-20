@@ -60,6 +60,7 @@ import { installAndroidHaptics } from "./lib/androidHapticsRuntime";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
 import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
+import { ActiveGlassScope } from "./components/ui/LiquidGlass";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import { useControlTheme } from "./components/ui/useControlTheme";
 import { preloadWelcomeArt } from "./components/ui/WelcomeIntro";
@@ -420,7 +421,9 @@ function AppContent() {
                 <ProjectChipIconRasterizer />
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
-            <OverlayPortalHost />
+            <ActiveGlassScope>
+              <OverlayPortalHost />
+            </ActiveGlassScope>
             {hasCloudPublicConfig() ? <WelcomeAfterSignOut /> : null}
           </SafeAreaProvider>
         </KeyboardProvider>

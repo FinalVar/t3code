@@ -25,6 +25,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -425,6 +426,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
       : withWorkflowRun(live.data, unlisted.data);
   const gt = useGT();
   const navigation = useNavigation();
+  const androidBarInset = useFloatingScreenInset();
   const groups =
     snapshot === null
       ? null
@@ -434,28 +436,45 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
       ? undefined
       : allWorkflowRunNodes(groups).find((candidate) => candidate.run.runId === runId);
   return (
-    <View className="flex-1 bg-screen">
-      <AppBar
-        title={node?.run.workflow ?? gt({ context: "noun, page title for one workflow run" })`Run`}
-        onBack={() => {
-          if (navigation.canGoBack()) navigation.goBack();
-        }}
-      />
+    <FloatingScreen
+      surface="screen"
+      header={
+        <AppBar
+          title={
+            node?.run.workflow ?? gt({ context: "noun, page title for one workflow run" })`Run`
+          }
+          hideBottomBorder
+          onBack={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+          }}
+        />
+      }
+    >
       {snapshot === null ? (
-        <EmptyState
-          variant="plain"
-          title={live.error === null ? gt`Loading the run…` : gt`Could not load the run`}
-          detail={live.error ?? gt`One moment.`}
-        />
+        <View
+          className="flex-1 justify-center"
+          style={androidBarInset > 0 ? { paddingTop: androidBarInset } : undefined}
+        >
+          <EmptyState
+            variant="plain"
+            title={live.error === null ? gt`Loading the run…` : gt`Could not load the run`}
+            detail={live.error ?? gt`One moment.`}
+          />
+        </View>
       ) : node === undefined ? (
-        <EmptyState
-          variant="plain"
-          title={gt`This run is not in the list`}
-          detail={unlisted.error ?? gt`It may be older than the runs this server still lists.`}
-        />
+        <View
+          className="flex-1 justify-center"
+          style={androidBarInset > 0 ? { paddingTop: androidBarInset } : undefined}
+        >
+          <EmptyState
+            variant="plain"
+            title={gt`This run is not in the list`}
+            detail={unlisted.error ?? gt`It may be older than the runs this server still lists.`}
+          />
+        </View>
       ) : (
         <RunBody key={node.run.runId} environmentId={environmentId} node={node} />
       )}
-    </View>
+    </FloatingScreen>
   );
 }

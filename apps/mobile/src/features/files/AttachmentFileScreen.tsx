@@ -8,9 +8,9 @@ import {
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
-import { View } from "react-native";
 
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
+import { FloatingScreen } from "../../components/ui/FloatingScreen";
 
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -258,13 +258,27 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   }
 
   return (
-    <View className="flex-1 bg-sheet">
-      <AppBar
-        title={voiceMessageDuration({ ...params, sizeBytes }) === null ? params.name : gt`Audio`}
-        subtitle={subtitle}
-        onBack={handleBack}
-        menus={[fileMenu]}
-      />
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={voiceMessageDuration({ ...params, sizeBytes }) === null ? params.name : gt`Audio`}
+          subtitle={subtitle}
+          onBack={handleBack}
+          hideBottomBorder
+          menus={[fileMenu]}
+        />
+      }
+      overlay={
+        nativeOpen && nativeSource ? (
+          <FilePreviewModal
+            source={nativeSource}
+            onRequestClose={handleNativeClose}
+            onOpenError={handleNativeOpenError}
+          />
+        ) : null
+      }
+    >
       <AttachmentDocumentBody
         document={document}
         name={params.name}
@@ -277,13 +291,6 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
           setNativeOpen(true);
         }}
       />
-      {nativeOpen && nativeSource ? (
-        <FilePreviewModal
-          source={nativeSource}
-          onRequestClose={handleNativeClose}
-          onOpenError={handleNativeOpenError}
-        />
-      ) : null}
-    </View>
+    </FloatingScreen>
   );
 }

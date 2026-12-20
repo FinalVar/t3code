@@ -24,13 +24,14 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
-import { AppState, Pressable, ScrollView, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
+import { GlassSurface } from "../../components/ui/GlassSurface";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useEnvironments } from "../../state/environments";
 import {
@@ -435,204 +436,225 @@ export function LinkedThreadView(props: {
       navigation.dispatch(StackActions.replace("ConnectionsNew", { linked: target.environmentId }));
     }
   };
-  return (
-    <View collapsable={false} className={inInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
-      <ThreadInspectorHeader
-        {...presentation}
-        title={projection?.thread.title || target.title || gt`Thread on ${{ label }}`}
-      />
-      <ScreenContent>
-        <ScrollView
-          ref={scroll}
-          nestedScrollEnabled
-          className="flex-1"
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="gap-3 px-5 pb-3 pt-3"
-          // An earlier page lands above what is being read without moving it.
-          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-          scrollEventThrottle={16}
-          onLayout={({ nativeEvent }) => {
-            scrollMetricsRef.current = {
-              ...scrollMetricsRef.current,
-              viewportSize: Math.max(0, nativeEvent.layout.height - contentInsetsRef.current.top),
-            };
-          }}
-          onScrollBeginDrag={() => {
-            isDraggingRef.current = true;
-            hasInitializedScrollRef.current = true;
-          }}
-          onScrollEndDrag={() => {
-            isDraggingRef.current = false;
-          }}
-          onScroll={({ nativeEvent }) => {
-            const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-            const topInset = nativeEvent.contentInset?.top ?? 0;
-            const bottomInset = nativeEvent.contentInset?.bottom ?? 0;
-            contentInsetsRef.current = { top: topInset, bottom: bottomInset };
-            const scrollOffset = contentOffset.y + topInset;
-            const previousOffset = scrollMetricsRef.current.scrollOffset;
-            const scrollingUp = isDraggingRef.current && scrollOffset < previousOffset - 1;
-            const metrics = {
-              scrollOffset,
-              viewportSize: Math.max(0, layoutMeasurement.height - topInset),
-              contentSize: contentSize.height + bottomInset,
-            };
-            scrollMetricsRef.current = metrics;
-            if (scrollingUp) {
-              atEnd.current = false;
-            } else if (
-              historyAutoLoadRef.current.phase === "idle" ||
-              historyAutoLoadRef.current.phase === "paused-error"
-            ) {
-              atEnd.current =
-                contentSize.height + bottomInset - layoutMeasurement.height - contentOffset.y < 80;
-            }
-            if (view?.thread.historyCursor == null && historyAutoLoadRef.current.phase === "idle") {
-              return;
-            }
-            dispatchHistoryAutoLoad(
-              isDraggingRef.current && scrollOffset < -1 ? "intent-up" : "scroll",
-              metrics,
-            );
-          }}
-          onContentSizeChange={(_contentWidth, contentHeight) => {
-            scrollMetricsRef.current = {
-              ...scrollMetricsRef.current,
-              contentSize: contentHeight + contentInsetsRef.current.bottom,
-            };
-            if (view === null || projection === null) return;
-            const firstFeedId = feed[0]?.id ?? null;
-            const currentHistoryCursor = view.thread.historyCursor;
-            const historyPrepended =
-              (previousFeedStartIdRef.current !== null &&
-                firstFeedId !== null &&
-                firstFeedId !== previousFeedStartIdRef.current) ||
-              (previousHistoryCursorRef.current !== null &&
-                currentHistoryCursor !== previousHistoryCursorRef.current);
-            previousFeedStartIdRef.current = firstFeedId;
-            previousHistoryCursorRef.current = currentHistoryCursor;
-            // A page error can resize the top of a short feed whose reader is also near the end.
-            const historyErrorChanged = lastLayoutHadHistoryError.current !== showHistoryError;
-            lastLayoutHadHistoryError.current = showHistoryError;
-            if (historyAutoLoadRef.current.phase === "settling") {
-              cancelAutoLoadSettleFrame();
-              autoLoadSettleFrameRef.current = requestAnimationFrame(() => {
-                autoLoadSettleFrameRef.current = null;
-                if (historyAutoLoadRef.current.phase === "settling") {
-                  dispatchHistoryAutoLoad("layout-settled");
-                }
-              });
-            }
-            if (historyPrepended) {
-              atEnd.current = false;
-              hasInitializedScrollRef.current = true;
-              return;
-            }
-            if (
-              atEnd.current &&
-              !historyErrorChanged &&
-              (historyAutoLoadRef.current.phase === "idle" ||
-                historyAutoLoadRef.current.phase === "paused-error")
-            ) {
-              scroll.current?.scrollToEnd({ animated: false });
-            }
-            hasInitializedScrollRef.current = true;
-          }}
-        >
-          {view === null || projection === null ? (
-            failure === null ? (
-              <View className="flex-row items-center gap-2 pt-6">
-                <AppActivityIndicator size="small" />
-                <Text className="text-sm text-foreground-muted">
-                  {gt`Reading from ${{ label }}…`}
-                </Text>
-              </View>
-            ) : (
-              <FailureCard failure={failure} stale={false} onRetry={retry} />
-            )
-          ) : (
-            <>
-              {view.thread.historyCursor !== null ? (
-                <View className="flex-row flex-wrap justify-center">
-                  <Button
-                    size="compact"
-                    tone="text"
-                    label={gt`Load earlier`}
-                    loading={view.history.loading}
-                    disabled={view.history.loading}
-                    onPress={() => {
-                      atEnd.current = false;
-                      view.loadEarlier();
-                    }}
-                  />
-                  {showHistoryError ? (
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      accessibilityRole="alert"
-                      className="w-full text-center text-xs text-danger-foreground"
-                    >
-                      {gt`Could not load earlier turns. Try again.`}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {feed.length === 0 ? (
-                <Text className="text-sm text-foreground-muted">
-                  <T>Nothing in this thread yet.</T>
-                </Text>
-              ) : null}
-              {feed.map((entry) => (
-                <LinkedThreadEntry key={entry.id} entry={entry} target={target} />
-              ))}
-              {failure === null ? null : <FailureCard failure={failure} stale onRetry={retry} />}
-            </>
-          )}
-        </ScrollView>
-        <View
-          className="gap-2 px-3 pt-1.5"
-          style={{ paddingBottom: Math.max(insets.bottom, 10) + 6 }}
-        >
-          <LinkedThreadComposer
-            label={label}
-            via={via}
-            working={working}
-            action={
-              <Button
-                tone="secondary"
-                label={gt`Connect to interact`}
-                loading={connectState.phase === "connecting"}
-                onPress={() => void connect()}
-              />
-            }
-            notice={
-              connectState.phase === "connecting" ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  className="px-2 text-xs text-foreground-muted"
-                >
-                  {gt`Connecting to ${{ environment: label }}...`}
-                </Text>
-              ) : connectState.phase === "unreachable" ? (
-                <View
-                  accessibilityLiveRegion="polite"
-                  className="gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
-                >
-                  <Text className="font-t3-medium text-sm text-danger-foreground">
-                    {gt`${{ label: connectState.label }} is not reachable from this device`}
-                  </Text>
-                  <Text className="text-sm text-danger-foreground">
-                    <T>
-                      Join a network it is on, such as its Tailscale network, and try again. You can
-                      keep reading here.
-                    </T>
-                  </Text>
-                </View>
-              ) : null
-            }
+  const androidBarInset = useFloatingScreenInset();
+  const [composerHeight, setComposerHeight] = useState(80);
+  const floatsComposer = Platform.OS === "android";
+  const composerSlot = (
+    <View
+      pointerEvents={floatsComposer ? "box-none" : undefined}
+      onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
+      className={
+        floatsComposer ? "absolute inset-x-0 bottom-0 gap-2 px-3 pt-1.5" : "gap-2 px-3 pt-1.5"
+      }
+      style={{ paddingBottom: Math.max(insets.bottom, 10) + 6 }}
+    >
+      <LinkedThreadComposer
+        label={label}
+        via={via}
+        working={working}
+        action={
+          <Button
+            tone="secondary"
+            label={gt`Connect to interact`}
+            loading={connectState.phase === "connecting"}
+            onPress={() => void connect()}
           />
-        </View>
-      </ScreenContent>
+        }
+        notice={
+          connectState.phase === "connecting" ? (
+            <Text accessibilityLiveRegion="polite" className="px-2 text-xs text-foreground-muted">
+              {gt`Connecting to ${{ environment: label }}...`}
+            </Text>
+          ) : connectState.phase === "unreachable" ? (
+            <GlassSurface
+              accessibilityLiveRegion="polite"
+              fallbackClassName="border-danger-border bg-danger"
+              cornerRadius={16}
+              className="gap-1 px-3.5 py-3"
+              style={{ borderRadius: 16 }}
+            >
+              <Text className="font-t3-medium text-sm text-danger-foreground">
+                {gt`${{ label: connectState.label }} is not reachable from this device`}
+              </Text>
+              <Text className="text-sm text-danger-foreground">
+                <T>
+                  Join a network it is on, such as its Tailscale network, and try again. You can
+                  keep reading here.
+                </T>
+              </Text>
+            </GlassSurface>
+          ) : null
+        }
+      />
     </View>
+  );
+  return (
+    <FloatingScreen
+      surface={inInspector ? "screen" : "sheet"}
+      header={
+        <ThreadInspectorHeader
+          {...presentation}
+          title={projection?.thread.title || target.title || gt`Thread on ${{ label }}`}
+        />
+      }
+      overlay={floatsComposer ? composerSlot : null}
+    >
+      <ScrollView
+        ref={scroll}
+        nestedScrollEnabled
+        className="flex-1"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerClassName="gap-3 px-5 pb-3 pt-3"
+        contentContainerStyle={
+          floatsComposer
+            ? {
+                paddingTop: 12 + androidBarInset,
+                paddingBottom: composerHeight + 12,
+              }
+            : undefined
+        }
+        // An earlier page lands above what is being read without moving it.
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        scrollEventThrottle={16}
+        onLayout={({ nativeEvent }) => {
+          scrollMetricsRef.current = {
+            ...scrollMetricsRef.current,
+            viewportSize: Math.max(0, nativeEvent.layout.height - contentInsetsRef.current.top),
+          };
+        }}
+        onScrollBeginDrag={() => {
+          isDraggingRef.current = true;
+          hasInitializedScrollRef.current = true;
+        }}
+        onScrollEndDrag={() => {
+          isDraggingRef.current = false;
+        }}
+        onScroll={({ nativeEvent }) => {
+          const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+          const topInset = nativeEvent.contentInset?.top ?? 0;
+          const bottomInset = nativeEvent.contentInset?.bottom ?? 0;
+          contentInsetsRef.current = { top: topInset, bottom: bottomInset };
+          const scrollOffset = contentOffset.y + topInset;
+          const previousOffset = scrollMetricsRef.current.scrollOffset;
+          const scrollingUp = isDraggingRef.current && scrollOffset < previousOffset - 1;
+          const metrics = {
+            scrollOffset,
+            viewportSize: Math.max(0, layoutMeasurement.height - topInset),
+            contentSize: contentSize.height + bottomInset,
+          };
+          scrollMetricsRef.current = metrics;
+          if (scrollingUp) {
+            atEnd.current = false;
+          } else if (
+            historyAutoLoadRef.current.phase === "idle" ||
+            historyAutoLoadRef.current.phase === "paused-error"
+          ) {
+            atEnd.current =
+              contentSize.height + bottomInset - layoutMeasurement.height - contentOffset.y < 80;
+          }
+          if (view?.thread.historyCursor == null && historyAutoLoadRef.current.phase === "idle") {
+            return;
+          }
+          dispatchHistoryAutoLoad(
+            isDraggingRef.current && scrollOffset < -1 ? "intent-up" : "scroll",
+            metrics,
+          );
+        }}
+        onContentSizeChange={(_contentWidth, contentHeight) => {
+          scrollMetricsRef.current = {
+            ...scrollMetricsRef.current,
+            contentSize: contentHeight + contentInsetsRef.current.bottom,
+          };
+          if (view === null || projection === null) return;
+          const firstFeedId = feed[0]?.id ?? null;
+          const currentHistoryCursor = view.thread.historyCursor;
+          const historyPrepended =
+            (previousFeedStartIdRef.current !== null &&
+              firstFeedId !== null &&
+              firstFeedId !== previousFeedStartIdRef.current) ||
+            (previousHistoryCursorRef.current !== null &&
+              currentHistoryCursor !== previousHistoryCursorRef.current);
+          previousFeedStartIdRef.current = firstFeedId;
+          previousHistoryCursorRef.current = currentHistoryCursor;
+          // A page error can resize the top of a short feed whose reader is also near the end.
+          const historyErrorChanged = lastLayoutHadHistoryError.current !== showHistoryError;
+          lastLayoutHadHistoryError.current = showHistoryError;
+          if (historyAutoLoadRef.current.phase === "settling") {
+            cancelAutoLoadSettleFrame();
+            autoLoadSettleFrameRef.current = requestAnimationFrame(() => {
+              autoLoadSettleFrameRef.current = null;
+              if (historyAutoLoadRef.current.phase === "settling") {
+                dispatchHistoryAutoLoad("layout-settled");
+              }
+            });
+          }
+          if (historyPrepended) {
+            atEnd.current = false;
+            hasInitializedScrollRef.current = true;
+            return;
+          }
+          if (
+            atEnd.current &&
+            !historyErrorChanged &&
+            (historyAutoLoadRef.current.phase === "idle" ||
+              historyAutoLoadRef.current.phase === "paused-error")
+          ) {
+            scroll.current?.scrollToEnd({ animated: false });
+          }
+          hasInitializedScrollRef.current = true;
+        }}
+      >
+        {view === null || projection === null ? (
+          failure === null ? (
+            <View className="flex-row items-center gap-2 pt-6">
+              <AppActivityIndicator size="small" />
+              <Text className="text-sm text-foreground-muted">
+                {gt`Reading from ${{ label }}…`}
+              </Text>
+            </View>
+          ) : (
+            <FailureCard failure={failure} stale={false} onRetry={retry} />
+          )
+        ) : (
+          <>
+            {view.thread.historyCursor !== null ? (
+              <View className="flex-row flex-wrap justify-center">
+                <Button
+                  size="compact"
+                  tone="text"
+                  label={gt`Load earlier`}
+                  loading={view.history.loading}
+                  disabled={view.history.loading}
+                  onPress={() => {
+                    atEnd.current = false;
+                    view.loadEarlier();
+                  }}
+                />
+                {showHistoryError ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    accessibilityRole="alert"
+                    className="w-full text-center text-xs text-danger-foreground"
+                  >
+                    {gt`Could not load earlier turns. Try again.`}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {feed.length === 0 ? (
+              <Text className="text-sm text-foreground-muted">
+                <T>Nothing in this thread yet.</T>
+              </Text>
+            ) : null}
+            {feed.map((entry) => (
+              <LinkedThreadEntry key={entry.id} entry={entry} target={target} />
+            ))}
+            {failure === null ? null : <FailureCard failure={failure} stale onRetry={retry} />}
+          </>
+        )}
+      </ScrollView>
+      {floatsComposer ? null : composerSlot}
+    </FloatingScreen>
   );
 }
 

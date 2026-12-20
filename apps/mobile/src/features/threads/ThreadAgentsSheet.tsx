@@ -32,8 +32,8 @@ import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { SheetHeader } from "../../components/ui/SheetHeader";
-import { SheetPane } from "../../components/ui/SheetPane";
 import { AppText as Text } from "../../components/ui/AppText";
 import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps, TreeRowStop } from "../../components/ui/TreeRow.types";
@@ -57,7 +57,6 @@ import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
 import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
-import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -393,6 +392,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 
   const listItems: AgentsListItem[] = flattenOverviewToListItems(overview.rows, false);
   const fitList = useFitSheetList(!isInspector && Platform.OS === "android");
+  const androidBarInset = useFloatingScreenInset();
 
   const content = (
     <LegendList
@@ -414,7 +414,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         paddingHorizontal: 20,
-        paddingTop: 8,
+        paddingTop: 8 + (isInspector ? androidBarInset : 0),
         paddingBottom: Math.max(insets.bottom, 16) + 8,
       }}
       renderItem={({ item }) => {
@@ -474,10 +474,13 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 
   if (isInspector) {
     return (
-      <SheetPane surface="screen">
-        <AppBar title={gt`Agents`} subtitle={subtitle} />
-        <ScreenContent insetHorizontal>{content}</ScreenContent>
-      </SheetPane>
+      <FloatingScreen
+        surface="screen"
+        insetHorizontal
+        header={<AppBar title={gt`Agents`} subtitle={subtitle} hideBottomBorder />}
+      >
+        {content}
+      </FloatingScreen>
     );
   }
 

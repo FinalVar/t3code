@@ -35,6 +35,10 @@ export function OverlayGlassScope(props: {
   return props.children;
 }
 
+export function ActiveGlassScope(props: { readonly children: ReactNode }) {
+  return props.children;
+}
+
 export function useHasLiquidGlass() {
   return use(UnsupportedGlassContext);
 }

@@ -24,6 +24,7 @@ import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../../components/ui/AppBar";
+import { FloatingScreen, useFloatingScreenInset } from "../../../components/ui/FloatingScreen";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
 import { groupedListInsets } from "../../../components/ui/listMetrics";
@@ -398,6 +399,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     setIsRefreshing(false);
   };
 
+  const androidBarInset = useFloatingScreenInset();
   const content = (
     <NativeScrollView
       nestedScrollEnabled
@@ -408,7 +410,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
         ...groupedListInsets(isInspector),
-        paddingTop: 8,
+        paddingTop: 8 + (isInspector ? androidBarInset : 0),
         paddingBottom: Math.max(insets.bottom, 18) + 18,
       }}
       refreshControl={
@@ -591,8 +593,15 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       refresh={refresh}
     />
   );
+  if (isInspector) {
+    return (
+      <FloatingScreen surface="screen" insetHorizontal header={bar}>
+        {content}
+      </FloatingScreen>
+    );
+  }
   // Fork: Android sizes the sheet to its content.
-  if (!isInspector && Platform.OS === "android") {
+  if (Platform.OS === "android") {
     return (
       <FitSheetFrame background="bg-header" header={bar}>
         {content}
@@ -600,9 +609,9 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     );
   }
   return (
-    <SheetPane surface={isInspector ? "screen" : "sheet"}>
+    <SheetPane surface="sheet">
       {bar}
-      <ScreenContent insetHorizontal={isInspector ? true : undefined}>{content}</ScreenContent>
+      <ScreenContent>{content}</ScreenContent>
     </SheetPane>
   );
 }

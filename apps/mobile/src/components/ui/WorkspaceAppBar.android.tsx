@@ -62,9 +62,9 @@ export interface WorkspaceAppBarProps {
   };
 }
 
-function createWorkspaceAppBarStore() {
+function createWorkspaceSlotStore<T>() {
   let owner: object | null = null;
-  let content: WorkspaceAppBarProps | null = null;
+  let content: T | null = null;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -77,7 +77,7 @@ function createWorkspaceAppBarStore() {
       };
     },
     get: () => content,
-    set: (nextOwner: object, next: WorkspaceAppBarProps) => {
+    set: (nextOwner: object, next: T) => {
       owner = nextOwner;
       content = next;
       emit();
@@ -92,7 +92,10 @@ function createWorkspaceAppBarStore() {
 }
 
 const WorkspaceAppBarStoreContext = createContext<ReturnType<
-  typeof createWorkspaceAppBarStore
+  typeof createWorkspaceSlotStore<WorkspaceAppBarProps>
+> | null>(null);
+const WorkspaceOverlayStoreContext = createContext<ReturnType<
+  typeof createWorkspaceSlotStore<ReactNode>
 > | null>(null);
 
 /**
@@ -105,20 +108,24 @@ export function WorkspaceAppBarScope(props: {
   /** Off, panes draw their own bars; the children keep their place so toggling keeps their state. */
   readonly enabled?: boolean;
 }) {
-  const [store] = useState(createWorkspaceAppBarStore);
+  const [store] = useState(() => createWorkspaceSlotStore<WorkspaceAppBarProps>());
+  const [overlayStore] = useState(() => createWorkspaceSlotStore<ReactNode>());
   const enabled = props.enabled ?? true;
   return (
     <WorkspaceAppBarStoreContext value={enabled ? store : null}>
-      <LiquidGlassScope>
-        <FloatingBarContext value={enabled}>
-          <LiquidGlassTarget style={{ flex: 1 }}>{props.children}</LiquidGlassTarget>
-          {enabled ? (
-            <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
-              <WorkspaceAppBarHost />
-            </View>
-          ) : null}
-        </FloatingBarContext>
-      </LiquidGlassScope>
+      <WorkspaceOverlayStoreContext value={enabled ? overlayStore : null}>
+        <LiquidGlassScope>
+          <FloatingBarContext value={enabled}>
+            <LiquidGlassTarget style={{ flex: 1 }}>{props.children}</LiquidGlassTarget>
+            {enabled ? <WorkspaceOverlayHost /> : null}
+            {enabled ? (
+              <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
+                <WorkspaceAppBarHost />
+              </View>
+            ) : null}
+          </FloatingBarContext>
+        </LiquidGlassScope>
+      </WorkspaceOverlayStoreContext>
     </WorkspaceAppBarStoreContext>
   );
 }
@@ -127,6 +134,28 @@ function WorkspaceAppBarHost() {
   const store = use(WorkspaceAppBarStoreContext)!;
   const content = useSyncExternalStore(store.subscribe, store.get, store.get);
   return <WorkspaceAppBarView {...(content ?? { title: "" })} />;
+}
+
+function WorkspaceOverlayHost() {
+  const store = use(WorkspaceOverlayStoreContext)!;
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/** Projects a tab's floating bottom overlay outside the glass target so it samples the pane. */
+export function WorkspaceOverlay(props: { readonly children: ReactNode }) {
+  const store = use(WorkspaceOverlayStoreContext);
+  const [owner] = useState(() => ({}));
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- projects the active tab's bottom overlay outside LiquidGlassTarget after every commit
+  useLayoutEffect(() => {
+    if (tabActive) store?.set(owner, props.children);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the workspace overlay slot when this tab hides or unmounts
+  useLayoutEffect(
+    () => (store && tabActive ? () => store.clear(owner) : undefined),
+    [store, owner, tabActive],
+  );
+  return store ? null : props.children;
 }
 
 export function useHasWorkspaceAppBar() {
@@ -238,10 +267,15 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
     );
   }
   return (
-    <View className={floating ? undefined : "bg-header"} style={{ paddingTop, paddingBottom }}>
+    <View
+      pointerEvents={floating && searching ? "box-none" : undefined}
+      className={floating ? undefined : "bg-header"}
+      style={{ paddingTop, paddingBottom }}
+    >
       {searching ? (
         <View
-          className="flex-row items-center gap-1"
+          pointerEvents={floating ? "box-none" : undefined}
+          className={floating ? "flex-row items-center gap-2" : "flex-row items-center gap-1"}
           style={{
             height,
             paddingStart: ACTION_END_INSET,

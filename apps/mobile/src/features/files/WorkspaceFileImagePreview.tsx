@@ -25,7 +25,7 @@ function ResolvedWorkspaceFileImagePreview(props: {
   const imageSource = { uri: props.uri, cache: "force-cache" as const };
 
   return (
-    <View className="relative flex-1 bg-subtle" style={{ marginTop: barOverlap }}>
+    <View className="relative flex-1 bg-subtle" style={{ paddingTop: barOverlap }}>
       <MediaActionsMenu media={mediaActions} style={{ flex: 1 }}>
         <Pressable
           accessibilityRole="button"

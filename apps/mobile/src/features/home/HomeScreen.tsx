@@ -4,6 +4,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { WorkspaceOverlay } from "../../components/ui/WorkspaceOverlay";
 import { RecentSearchList } from "./RecentSearchList";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -923,12 +924,14 @@ export function HomeScreen(props: HomeScreenProps) {
     m,
   );
   const bottomNotice = (
-    <ThreadUndoNotice
-      visible={props.visible}
-      onOpenThread={props.onOpenThread}
-      onClearanceChange={setNoticeClearance}
-      selectionBar={selectionBar}
-    />
+    <WorkspaceOverlay>
+      <ThreadUndoNotice
+        visible={props.visible}
+        onOpenThread={props.onOpenThread}
+        onClearanceChange={setNoticeClearance}
+        selectionBar={selectionBar}
+      />
+    </WorkspaceOverlay>
   );
 
   const recentSearchesOverlay = (
@@ -939,7 +942,7 @@ export function HomeScreen(props: HomeScreenProps) {
       contentInsetAdjustmentBehavior="never"
       contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
       contentContainerStyle={{
-        paddingTop: 8,
+        paddingTop: 8 + (Platform.OS === "android" ? contentTopInset : 0),
         paddingBottom: listPaddingBottom,
         paddingLeft: contentSideInsets?.left ?? 0,
         paddingRight: contentSideInsets?.right ?? 0,

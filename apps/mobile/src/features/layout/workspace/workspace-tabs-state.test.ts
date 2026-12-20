@@ -196,6 +196,19 @@ vi.mock("../WorkspaceEmptyDetail", () => ({ WorkspaceEmptyDetail: () => null }))
 vi.mock("../../../components/ui/ScreenContent", () => ({
   ScreenContent: ({ children }: { children: ReactNode }) => createElement("div", null, children),
 }));
+vi.mock("../../../components/ui/FloatingScreen", () => ({
+  FLOATING_SCREEN_TOP_GAP: 12,
+  useFloatingScreenInset: () => 0,
+  FloatingScreen: ({
+    header,
+    children,
+    overlay,
+  }: {
+    header?: ReactNode;
+    children?: ReactNode;
+    overlay?: ReactNode;
+  }) => createElement("div", null, header, children, overlay),
+}));
 vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ fabClearance: 64, iconSize: 24, scale: 1, fabSize: 56 }),
 }));

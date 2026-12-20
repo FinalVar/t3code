@@ -27,7 +27,8 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -239,42 +240,44 @@ export function NewTaskEnvironmentPickerRouteScreen() {
     </PickerSurface>
   );
   return (
-    <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
-      <ScreenContent>
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingBottom: Math.max(insets.bottom, 16) + 16,
-            paddingHorizontal: 16,
-            paddingTop: 16,
-            gap: 20,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          {pinnedEnvironments.length > 0 ? (
-            <>
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      }
+    >
+      <ScreenScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, 16) + 16,
+          paddingHorizontal: 16,
+          paddingTop: Platform.OS === "android" ? 4 : 16,
+          gap: 20,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {pinnedEnvironments.length > 0 ? (
+          <>
+            <View className="gap-2">
+              <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
+                <T context="section heading for pinned environments">Pinned</T>
+              </Text>
+              {renderRows(pinnedEnvironments)}
+            </View>
+            {otherEnvironments.length > 0 ? (
               <View className="gap-2">
                 <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
-                  <T context="section heading for pinned environments">Pinned</T>
+                  <T context="section heading for unpinned environments">Other environments</T>
                 </Text>
-                {renderRows(pinnedEnvironments)}
+                {renderRows(otherEnvironments)}
               </View>
-              {otherEnvironments.length > 0 ? (
-                <View className="gap-2">
-                  <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
-                  </Text>
-                  {renderRows(otherEnvironments)}
-                </View>
-              ) : null}
-            </>
-          ) : (
-            renderRows(flow.environments)
-          )}
-        </ScrollView>
-      </ScreenContent>
-    </View>
+            ) : null}
+          </>
+        ) : (
+          renderRows(flow.environments)
+        )}
+      </ScreenScrollView>
+    </FloatingScreen>
   );
 }
 
@@ -399,6 +402,7 @@ export function NewTaskRepositoriesPickerRouteScreen() {
   const flow = useNewTaskFlow();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const androidBarInset = useFloatingScreenInset();
   const choices = flow.worktreeRepositoryChoices;
   const selection = flow.worktreeRepositorySelection;
   const selected = new Set(selection.selected);
@@ -440,55 +444,58 @@ export function NewTaskRepositoriesPickerRouteScreen() {
       </View>
     );
   return (
-    <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
-      <ScreenContent>
-        {choices === null || choices.length === 0 ? (
-          <View className="flex-1 items-center justify-center gap-3 px-4">
-            {choices === null ? <AppActivityIndicator /> : null}
-            <Text className="text-center text-sm text-foreground-muted">
-              {choices === null
-                ? gt`Loading repositories…`
-                : gt`This project tracks no repositories`}
-            </Text>
-          </View>
-        ) : (
-          <LegendList
-            renderScrollComponent={NativeScrollView}
-            alwaysBounceVertical={false}
-            automaticallyAdjustsScrollIndicatorInsets
-            className="flex-1 bg-sheet android:bg-sheet-solid"
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={{
-              paddingBottom: Math.max(insets.bottom, 16) + 16,
-              paddingHorizontal: 16,
-              paddingTop: 16,
-            }}
-            data={choices}
-            extraData={selection.selected}
-            keyExtractor={(choice) => choice.repositoryPath}
-            ListHeaderComponent={header}
-            renderItem={({ item, index }) => (
-              <SelectionRow
-                icon="folder"
-                role="checkbox"
-                isFirst={index === 0}
-                isLast={index === choices.length - 1}
-                onPress={() => toggle(item.repositoryPath)}
-                selected={selected.has(item.repositoryPath)}
-                subtitle={
-                  item.relativePath !== undefined && item.relativePath !== item.name
-                    ? item.relativePath
-                    : undefined
-                }
-                title={item.name}
-              />
-            )}
-            showsVerticalScrollIndicator={false}
-          />
-        )}
-      </ScreenContent>
-    </View>
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
+      }
+    >
+      {choices === null || choices.length === 0 ? (
+        <View
+          className="flex-1 items-center justify-center gap-3 px-4"
+          style={{ paddingTop: androidBarInset }}
+        >
+          {choices === null ? <AppActivityIndicator /> : null}
+          <Text className="text-center text-sm text-foreground-muted">
+            {choices === null ? gt`Loading repositories…` : gt`This project tracks no repositories`}
+          </Text>
+        </View>
+      ) : (
+        <LegendList
+          renderScrollComponent={NativeScrollView}
+          alwaysBounceVertical={false}
+          automaticallyAdjustsScrollIndicatorInsets
+          className="flex-1 bg-sheet android:bg-sheet-solid"
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{
+            paddingBottom: Math.max(insets.bottom, 16) + 16,
+            paddingHorizontal: 16,
+            paddingTop: 16 + androidBarInset,
+          }}
+          data={choices}
+          extraData={selection.selected}
+          keyExtractor={(choice) => choice.repositoryPath}
+          ListHeaderComponent={header}
+          renderItem={({ item, index }) => (
+            <SelectionRow
+              icon="folder"
+              role="checkbox"
+              isFirst={index === 0}
+              isLast={index === choices.length - 1}
+              onPress={() => toggle(item.repositoryPath)}
+              selected={selected.has(item.repositoryPath)}
+              subtitle={
+                item.relativePath !== undefined && item.relativePath !== item.name
+                  ? item.relativePath
+                  : undefined
+              }
+              title={item.name}
+            />
+          )}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </FloatingScreen>
   );
 }
 
@@ -516,6 +523,7 @@ export function BranchPickerScreen(props: {
   const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const androidBarInset = useFloatingScreenInset();
   useRefreshBranchesOnFocus(props.project?.environmentId, props.project?.workspaceRoot);
   const search: AppBarSearch = {
     value: props.query,
@@ -538,7 +546,7 @@ export function BranchPickerScreen(props: {
         ? 16
         : Math.max(insets.bottom, 16) + 16,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 16 + androidBarInset,
   };
 
   const renderBranch = ({ item, index }: { readonly item: VcsRef; readonly index: number }) => (
@@ -574,7 +582,11 @@ export function BranchPickerScreen(props: {
       <ScrollView
         className="flex-1 bg-sheet android:bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 16 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 16,
+          paddingTop: 16 + androidBarInset,
+        }}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
@@ -633,14 +645,18 @@ export function BranchPickerScreen(props: {
     );
 
   return (
-    <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar
-        title={props.title}
-        hideBottomBorder
-        onBack={() => navigation.goBack()}
-        search={search}
-      />
-      <ScreenContent>{branchContent}</ScreenContent>
-    </View>
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={props.title}
+          hideBottomBorder
+          onBack={() => navigation.goBack()}
+          search={search}
+        />
+      }
+    >
+      {branchContent}
+    </FloatingScreen>
   );
 }

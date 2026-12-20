@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -67,7 +67,13 @@ function DocumentWebPreview(props: { readonly uri: string }) {
           </SafeAreaView>
         </View>
       ) : null}
-      <View className="flex-1" style={linkedPdf ? { display: "none" } : undefined}>
+      <View
+        className="flex-1"
+        style={[
+          linkedPdf ? { display: "none" } : undefined,
+          Platform.OS === "android" && headerInset > 0 ? { paddingTop: headerInset } : undefined,
+        ]}
+      >
         <WebView
           source={{ uri: props.uri }}
           // react-native-webview defaults to "never", which starts the page under the header.

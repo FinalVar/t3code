@@ -8,14 +8,22 @@ import {
 } from "react";
 import { Platform, View } from "react-native";
 import { FloatingBarContext } from "../../components/ui/FloatingBar";
-import { LiquidGlassScope } from "../../components/ui/LiquidGlass";
+import { LiquidGlassScope, LiquidGlassTarget } from "../../components/ui/LiquidGlass";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
 
 type ThreadScreenContent =
-  | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
-  | { readonly fallback: ReactNode; readonly header?: ReactNode };
+  | {
+      readonly props: ThreadDetailScreenProps;
+      readonly header?: ReactNode;
+      readonly overlay?: ReactNode;
+    }
+  | {
+      readonly fallback: ReactNode;
+      readonly header?: ReactNode;
+      readonly overlay?: ReactNode;
+    };
 
 type Handler = (...args: never[]) => unknown;
 
@@ -70,8 +78,14 @@ function createThreadScreenStore() {
         ) as unknown as ThreadDetailScreenProps;
         const sameProps = shown !== null && shallowEqual(shown.props, props);
         // Unchanged props keep their identity, so only the header re-renders when it alone changed.
-        if (sameProps && shown.header === content.header) return;
-        next = { props: sameProps ? shown.props : props, header: content.header };
+        if (sameProps && shown.header === content.header && shown.overlay === content.overlay) {
+          return;
+        }
+        next = {
+          props: sameProps ? shown.props : props,
+          header: content.header,
+          overlay: content.overlay,
+        };
       }
       current = next;
       for (const listener of listeners) listener();
@@ -121,7 +135,11 @@ function ThreadScreenOutlet() {
   const fallback = "fallback" in content ? content.fallback : null;
   const body = (
     <ScreenContent surface="canvas">
-      {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+      {screenProps === null ? (
+        <LiquidGlassTarget style={{ flex: 1 }}>{fallback}</LiquidGlassTarget>
+      ) : (
+        <ThreadDetailScreen {...screenProps} />
+      )}
     </ScreenContent>
   );
   if (Platform.OS === "android") {
@@ -132,6 +150,7 @@ function ThreadScreenOutlet() {
       <LiquidGlassScope>
         <FloatingBarContext value={floating}>
           {body}
+          {content.overlay}
           {floating ? (
             <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
               {content.header}
@@ -145,6 +164,7 @@ function ThreadScreenOutlet() {
     <>
       {content.header}
       {body}
+      {content.overlay}
     </>
   );
 }
@@ -166,12 +186,13 @@ export function ThreadScreenHost({ children }: { readonly children: ReactNode })
 /** Handler props reach the screen as stable functions; call them from handlers and effects only. */
 export function ThreadScreenBinding({
   header,
+  overlay,
   ...props
-}: ThreadDetailScreenProps & { readonly header?: ReactNode }) {
+}: ThreadDetailScreenProps & { readonly header?: ReactNode; readonly overlay?: ReactNode }) {
   const store = useContext(ThreadScreenContext)!;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
   useLayoutEffect(() => {
-    store.publish({ props, header });
+    store.publish({ props, header, overlay });
   });
   return null;
 }
@@ -179,14 +200,16 @@ export function ThreadScreenBinding({
 export function ThreadScreenFallback({
   children,
   header,
+  overlay,
 }: {
   readonly children: ReactNode;
   readonly header?: ReactNode;
+  readonly overlay?: ReactNode;
 }) {
   const store = useContext(ThreadScreenContext)!;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the fallback content and header to the external store the outlet reads
   useLayoutEffect(() => {
-    store.publish({ fallback: children, header });
+    store.publish({ fallback: children, header, overlay });
   });
   return null;
 }

@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -73,7 +73,7 @@ export function AttachmentDocumentBody(props: {
           </FilePreviewNotice>
         ) : null}
         {table && document.activeMode === "table" ? (
-          <DelimitedFilePreview table={table} />
+          <DelimitedFilePreview table={table} headerInsetTop={content.truncated ? 0 : undefined} />
         ) : document.activeMode === "markdown" && props.environmentId ? (
           <FileMarkdownPreview
             cwd=""
@@ -81,10 +81,16 @@ export function AttachmentDocumentBody(props: {
             environmentId={props.environmentId}
             threadId={null}
             markdown={content.text}
+            headerInsetTop={content.truncated ? 0 : undefined}
             captured
           />
         ) : (
-          <SourceFileSurface contents={content.text} path={props.name} selectable />
+          <SourceFileSurface
+            contents={content.text}
+            path={props.name}
+            headerInsetTop={content.truncated ? 0 : undefined}
+            selectable
+          />
         )}
       </View>
     );
@@ -97,7 +103,19 @@ export function AttachmentDocumentBody(props: {
   }
   if (document.kind === "html") {
     return props.htmlRender ? (
-      <HtmlRenderWebView key={document.uri} uri={document.uri} title={props.name} nested={false} />
+      <View
+        className="flex-1"
+        style={
+          Platform.OS === "android" && headerInset > 0 ? { paddingTop: headerInset } : undefined
+        }
+      >
+        <HtmlRenderWebView
+          key={document.uri}
+          uri={document.uri}
+          title={props.name}
+          nested={false}
+        />
+      </View>
     ) : (
       <WorkspaceFileWebPreview uri={document.uri} />
     );

@@ -16,6 +16,7 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("./AndroidScreenHeader.android", () => ({
   AndroidScreenHeader: (props: { readonly title: string }) => <h1>{props.title}</h1>,
+  HeaderButtonGroup: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
 }));
 vi.mock("./WorkspaceAppBar.android", () => ({
   useHasWorkspaceAppBar: () => false,

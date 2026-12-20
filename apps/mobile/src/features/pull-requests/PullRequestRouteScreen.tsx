@@ -106,7 +106,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { RelativeTime } from "../../components/RelativeTime";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
@@ -593,6 +593,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const insets = useSafeAreaInsets();
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const contentTopInset = useContentTopInset();
+  const androidBarInset = useFloatingScreenInset();
+  const effectiveTopInset = Platform.OS === "android" ? androidBarInset : contentTopInset;
   // Only iOS lists run under the bottom safe area; Android's floating toolbar pads its own.
   const contentBottomInset = Platform.OS === "ios" ? insets.bottom : 0;
   // A link's query lands on this route; only the pull request's own fields go further.
@@ -714,7 +716,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     void scrollViews.current.activity?.scrollToIndex({
       index,
       viewPosition: 0,
-      viewOffset: contentTopInset + 12,
+      viewOffset: effectiveTopInset + 12,
       animated: false,
     });
   const revealActivity = useEffectEvent(() => {
@@ -1024,209 +1026,215 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   };
   return (
     <PullRequestMarkdownRepository params={params} changeRequest={pr}>
-      <View className="flex-1 android:bg-header ios:bg-screen">
-        <AppBar
-          title={`#${params.number}`}
-          subtitle={
-            connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
-          }
-          onBack={layout.usesSplitView ? undefined : returnToList}
-          menus={verticalControls ? undefined : [pullRequestMenu]}
-        />
-        <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
-          {(["overview", "artifacts", "guide", "activity"] as const)
-            .filter((tab) => tabBodies[tab] !== null)
-            .map((tab) => (
-              <View
-                key={tab}
-                style={[StyleSheet.absoluteFill, { opacity: section === tab ? 1 : 0 }]}
-                pointerEvents={section === tab ? "auto" : "none"}
-                accessibilityElementsHidden={section !== tab}
-                importantForAccessibility={section === tab ? "auto" : "no-hide-descendants"}
-              >
-                <AnimatedLegendList
-                  ref={listRefs[tab]}
-                  // The scroll view owns its resting offset. LegendList keeps the first
-                  // initialScrollOffset it gets, and the first render has the window's top
-                  // inset (0 on the folded iPhone Duo), not the header's.
-                  onScrollBeginDrag={
-                    tab === "activity"
-                      ? () => {
-                          heldActivityRow.current = null;
-                        }
-                      : undefined
+      <FloatingScreen
+        surface="screen"
+        onContentLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+        header={
+          <AppBar
+            title={`#${params.number}`}
+            subtitle={
+              connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
+            }
+            onBack={layout.usesSplitView ? undefined : returnToList}
+            hideBottomBorder
+            menus={verticalControls ? undefined : [pullRequestMenu]}
+          />
+        }
+        overlay={
+          <PullRequestActionToolbar
+            pr={pr}
+            params={params}
+            menu={pullRequestMenu}
+            onOpenFiles={openFiles}
+            onHeightChange={setToolbarHeight}
+          />
+        }
+      >
+        {(["overview", "artifacts", "guide", "activity"] as const)
+          .filter((tab) => tabBodies[tab] !== null)
+          .map((tab) => (
+            <View
+              key={tab}
+              style={[StyleSheet.absoluteFill, { opacity: section === tab ? 1 : 0 }]}
+              pointerEvents={section === tab ? "auto" : "none"}
+              accessibilityElementsHidden={section !== tab}
+              importantForAccessibility={section === tab ? "auto" : "no-hide-descendants"}
+            >
+              <AnimatedLegendList
+                ref={listRefs[tab]}
+                // The scroll view owns its resting offset. LegendList keeps the first
+                // initialScrollOffset it gets, and the first render has the window's top
+                // inset (0 on the folded iPhone Duo), not the header's.
+                onScrollBeginDrag={
+                  tab === "activity"
+                    ? () => {
+                        heldActivityRow.current = null;
+                      }
+                    : undefined
+                }
+                onScroll={(event) => {
+                  const offset = event.nativeEvent.contentOffset.y;
+                  scrollOffsets.current[tab] = offset;
+                  if (shown(requestedSection.current) === tab)
+                    currentScrollOffset.current = { tab, offset };
+                }}
+                className="flex-1"
+                renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
+                contentInsetAdjustmentBehavior="never"
+                contentInset={
+                  Platform.OS === "ios"
+                    ? { top: contentTopInset, bottom: contentBottomInset }
+                    : undefined
+                }
+                refreshControl={
+                  <RefreshControl
+                    refreshing={section === tab && pullRefresh.refreshing}
+                    onRefresh={refresh}
+                  />
+                }
+                alwaysBounceVertical
+                scrollsToTop={section === tab}
+                onItemSizeChanged={({ itemKey }) => {
+                  const held = heldActivityRow.current;
+                  if (tab === "activity" && held !== null) {
+                    // A filter or refresh that moved the row ends the hold.
+                    if (held !== activityTargetIndex + 1) heldActivityRow.current = null;
+                    else positionActivityRow(held);
+                    return;
                   }
-                  onScroll={(event) => {
-                    const offset = event.nativeEvent.contentOffset.y;
-                    scrollOffsets.current[tab] = offset;
-                    if (shown(requestedSection.current) === tab)
-                      currentScrollOffset.current = { tab, offset };
-                  }}
-                  className="flex-1"
-                  renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
-                  contentInsetAdjustmentBehavior="never"
-                  contentInset={
-                    Platform.OS === "ios"
-                      ? { top: contentTopInset, bottom: contentBottomInset }
-                      : undefined
-                  }
-                  refreshControl={
-                    <RefreshControl
-                      refreshing={section === tab && pullRefresh.refreshing}
-                      onRefresh={refresh}
-                    />
-                  }
-                  alwaysBounceVertical
-                  scrollsToTop={section === tab}
-                  onItemSizeChanged={({ itemKey }) => {
-                    const held = heldActivityRow.current;
-                    if (tab === "activity" && held !== null) {
-                      // A filter or refresh that moved the row ends the hold.
-                      if (held !== activityTargetIndex + 1) heldActivityRow.current = null;
-                      else positionActivityRow(held);
-                      return;
-                    }
-                    if (
-                      tab !== "overview" ||
-                      section !== "overview" ||
-                      itemKey !== "overview:body" ||
-                      !pendingDescriptionJump.current
-                    )
-                      return;
-                    pendingDescriptionJump.current = false;
-                    scrollViews.current.overview?.scrollToIndex({
-                      index: 0,
-                      viewPosition: 0,
-                      viewOffset: -descriptionY.current,
+                  if (
+                    tab !== "overview" ||
+                    section !== "overview" ||
+                    itemKey !== "overview:body" ||
+                    !pendingDescriptionJump.current
+                  )
+                    return;
+                  pendingDescriptionJump.current = false;
+                  scrollViews.current.overview?.scrollToIndex({
+                    index: 0,
+                    viewPosition: 0,
+                    viewOffset: -descriptionY.current,
+                    animated: false,
+                  });
+                }}
+                contentContainerStyle={{
+                  paddingHorizontal: 16,
+                  paddingTop: 8 + androidBarInset,
+                  paddingBottom: 24 + (Platform.OS === "android" ? toolbarHeight : 0),
+                  // Short tabs must still be tall enough to preserve the collapsed header.
+                  minHeight: Math.max(
+                    0,
+                    viewportHeight + headerHeight - effectiveTopInset - contentBottomInset,
+                  ),
+                }}
+                data={[
+                  {
+                    key: `${tab}:body`,
+                    content: tabBodies[tab],
+                  },
+                  // Each tab has its own list, so rows keep their own keys and, unchanged,
+                  // their identity: a list re-renders only the rows that changed.
+                  ...(tab === "overview"
+                    ? identity
+                      ? filesContent.rows
+                      : NO_TAB_ROWS
+                    : tab === "activity"
+                      ? tabContent.rows
+                      : NO_TAB_ROWS),
+                ]}
+                keyExtractor={(row) => row.key}
+                getItemType={(row) => (row.key === `${tab}:body` ? row.key : tab)}
+                // Animating overview fights clipped markdown and collapse scroll correction; file rows can still fade.
+                itemLayoutAnimation={
+                  tab === "overview" || tab === "artifacts" ? undefined : PR_ROW_LAYOUT
+                }
+                onLoad={() => {
+                  setListAnimationsReady(true);
+                  if (tab === "artifacts")
+                    scrollViews.current[tab]?.scrollToOffset({
+                      offset: artifactRestoreOffset.current,
                       animated: false,
                     });
-                  }}
-                  contentContainerStyle={{
-                    paddingHorizontal: 16,
-                    paddingTop: 8,
-                    paddingBottom: 24 + (Platform.OS === "android" ? toolbarHeight : 0),
-                    // Short tabs must still be tall enough to preserve the collapsed header.
-                    minHeight: Math.max(
-                      0,
-                      viewportHeight + headerHeight - contentTopInset - contentBottomInset,
-                    ),
-                  }}
-                  data={[
-                    {
-                      key: `${tab}:body`,
-                      content: tabBodies[tab],
-                    },
-                    // Each tab has its own list, so rows keep their own keys and, unchanged,
-                    // their identity: a list re-renders only the rows that changed.
-                    ...(tab === "overview"
-                      ? identity
-                        ? filesContent.rows
-                        : NO_TAB_ROWS
-                      : tab === "activity"
-                        ? tabContent.rows
-                        : NO_TAB_ROWS),
-                  ]}
-                  keyExtractor={(row) => row.key}
-                  getItemType={(row) => (row.key === `${tab}:body` ? row.key : tab)}
-                  // Animating overview fights clipped markdown and collapse scroll correction; file rows can still fade.
-                  itemLayoutAnimation={
-                    tab === "overview" || tab === "artifacts" ? undefined : PR_ROW_LAYOUT
-                  }
-                  onLoad={() => {
-                    setListAnimationsReady(true);
-                    if (tab === "artifacts")
-                      scrollViews.current[tab]?.scrollToOffset({
-                        offset: artifactRestoreOffset.current,
-                        animated: false,
-                      });
-                  }}
-                  renderItem={({ item }) => (
-                    <Animated.View
-                      key={item.key}
-                      entering={
-                        listAnimationsReady && item.key !== `${tab}:body` ? PR_ROW_ENTER : undefined
-                      }
-                      exiting={
-                        listAnimationsReady && item.key !== `${tab}:body` ? PR_ROW_EXIT : undefined
-                      }
-                    >
-                      <PullRequestMediaVisibleContext value={section === tab}>
-                        {item.content}
-                      </PullRequestMediaVisibleContext>
-                    </Animated.View>
-                  )}
-                  recycleItems={false}
-                  estimatedItemSize={tab === "overview" ? 64 : 220}
-                  maintainVisibleContentPosition={false}
-                  ListHeaderComponent={
-                    <>
-                      <PullRequestReadStatus
-                        pending={result.isPending && !identity}
-                        error={result.error}
-                        terminology={terminology}
-                        {...(settingsProvider === undefined
-                          ? {}
-                          : {
-                              onOpenSettings: () =>
-                                navigation.navigate("SettingsSourceControlProvider", {
-                                  environmentId: requestTarget(params).environmentId,
-                                  kind: settingsProvider,
-                                }),
-                            })}
-                      />
-                      {identity ? (
-                        <View
-                          className="gap-5 pb-5"
-                          onLayout={(event) => {
-                            bodyY.current = event.nativeEvent.layout.height;
-                            setHeaderHeight(event.nativeEvent.layout.height);
-                          }}
-                        >
-                          <PullRequestIdentity pr={identity} params={params} />
-                          {/* UIKit draws the tapped control's glass lens outside the hidden
+                }}
+                renderItem={({ item }) => (
+                  <Animated.View
+                    key={item.key}
+                    entering={
+                      listAnimationsReady && item.key !== `${tab}:body` ? PR_ROW_ENTER : undefined
+                    }
+                    exiting={
+                      listAnimationsReady && item.key !== `${tab}:body` ? PR_ROW_EXIT : undefined
+                    }
+                  >
+                    <PullRequestMediaVisibleContext value={section === tab}>
+                      {item.content}
+                    </PullRequestMediaVisibleContext>
+                  </Animated.View>
+                )}
+                recycleItems={false}
+                estimatedItemSize={tab === "overview" ? 64 : 220}
+                maintainVisibleContentPosition={false}
+                ListHeaderComponent={
+                  <>
+                    <PullRequestReadStatus
+                      pending={result.isPending && !identity}
+                      error={result.error}
+                      terminology={terminology}
+                      {...(settingsProvider === undefined
+                        ? {}
+                        : {
+                            onOpenSettings: () =>
+                              navigation.navigate("SettingsSourceControlProvider", {
+                                environmentId: requestTarget(params).environmentId,
+                                kind: settingsProvider,
+                              }),
+                          })}
+                    />
+                    {identity ? (
+                      <View
+                        className="gap-5 pb-5"
+                        onLayout={(event) => {
+                          bodyY.current = event.nativeEvent.layout.height;
+                          setHeaderHeight(event.nativeEvent.layout.height);
+                        }}
+                      >
+                        <PullRequestIdentity pr={identity} params={params} />
+                        {/* UIKit draws the tapped control's glass lens outside the hidden
                               tab's opacity, so only the visible tab mounts the control. */}
-                          {Platform.OS !== "ios" || section === tab ? (
-                            <SegmentedControl
-                              options={[
-                                { value: "overview", label: gt`Overview` },
-                                ...(artifacts
-                                  ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
-                                  : []),
-                                ...(guidesEnabled
-                                  ? [
-                                      {
-                                        value: "guide" as const,
-                                        label: gt({ context: "review guide tab" })`Guide`,
-                                      },
-                                    ]
-                                  : []),
-                                { value: "activity", label: gt`Activity` },
-                              ]}
-                              selected={section}
-                              onSelect={selectSection}
-                              role="tab"
-                              size="compact"
-                            />
-                          ) : (
-                            <View style={{ height: 32 }} />
-                          )}
-                        </View>
-                      ) : null}
-                    </>
-                  }
-                  ListFooterComponent={tab === "overview" ? filesContent.footer : null}
-                />
-              </View>
-            ))}
-        </ScreenContent>
-        <PullRequestActionToolbar
-          pr={pr}
-          params={params}
-          menu={pullRequestMenu}
-          onOpenFiles={openFiles}
-          onHeightChange={setToolbarHeight}
-        />
-      </View>
+                        {Platform.OS !== "ios" || section === tab ? (
+                          <SegmentedControl
+                            options={[
+                              { value: "overview", label: gt`Overview` },
+                              ...(artifacts
+                                ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
+                                : []),
+                              ...(guidesEnabled
+                                ? [
+                                    {
+                                      value: "guide" as const,
+                                      label: gt({ context: "review guide tab" })`Guide`,
+                                    },
+                                  ]
+                                : []),
+                              { value: "activity", label: gt`Activity` },
+                            ]}
+                            selected={section}
+                            onSelect={selectSection}
+                            role="tab"
+                            size="compact"
+                          />
+                        ) : (
+                          <View style={{ height: 32 }} />
+                        )}
+                      </View>
+                    ) : null}
+                  </>
+                }
+                ListFooterComponent={tab === "overview" ? filesContent.footer : null}
+              />
+            </View>
+          ))}
+      </FloatingScreen>
     </PullRequestMarkdownRepository>
   );
 }
@@ -1247,12 +1255,14 @@ export function PullRequestFileRouteScreen(props: PullRequestFileRouteProps) {
   if (ready) return <PullRequestFileRouteContent {...props} />;
   const title = props.route.params.commit ? gt`Commit changes` : gt`Changes`;
   return (
-    <View className="flex-1 bg-screen">
-      <AppBar title={title} onBack={() => navigation.goBack()} />
+    <FloatingScreen
+      surface="screen"
+      header={<AppBar title={title} hideBottomBorder onBack={() => navigation.goBack()} />}
+    >
       <View className="flex-1 items-center justify-center">
         <AppActivityIndicator accessibilityLabel={gt`Loading changes`} />
       </View>
-    </View>
+    </FloatingScreen>
   );
 }
 
@@ -1261,7 +1271,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const gt = useGT();
   const messages = useMessages();
   const insets = useSafeAreaInsets();
-  const contentTopInset = useContentTopInset();
+  const iosContentTopInset = useContentTopInset();
+  const androidBarInset = useFloatingScreenInset();
+  const contentTopInset = Platform.OS === "android" ? androidBarInset : iosContentTopInset;
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const commit = route.params.commit;
   const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(route.params)));
@@ -1612,202 +1624,220 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
         : []),
     ],
   };
+  const hasTopBanner = Boolean(replacingDraftId || viewed.error || staleDiff);
   return (
-    <View className="flex-1 android:bg-header ios:bg-screen">
-      <AppBar
-        title={title}
-        subtitle={`${commit ? commit.slice(0, 7) : `#${route.params.number}`} · ${gt`${plural(
-          { count: Math.max(reportedFileCount ?? 0, data.files.length) },
-          {
-            one: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} file`,
-            other: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} files`,
-          },
-        )}`}${
-          filter.hideTestFiles && filter.hiddenCount
-            ? ` · ${gt`${plural(
-                { count: filter.hiddenCount },
-                {
-                  one: part`${{ count: filter.hiddenCount }} test hidden`,
-                  other: part`${{ count: filter.hiddenCount }} tests hidden`,
-                },
-              )}`}`
-            : ""
-        }${
-          filter.hiddenViewedCount
-            ? ` · ${gt`${plural(
-                { count: filter.hiddenViewedCount },
-                {
-                  one: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
-                  other: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
-                },
-              )}`}`
-            : ""
-        }`}
-        onBack={() => navigation.goBack()}
-        menus={verticalControls ? undefined : [diffMenu]}
-      />
-      {replacingDraftId ? (
-        <Text className="px-4 py-2 text-xs text-foreground-muted">
-          <T>Select a current line, then choose “Move draft to this line” from its menu.</T>
-        </Text>
-      ) : null}
-      {viewed.error ? (
-        <Text className="px-4 py-2 text-xs text-danger-foreground">{viewed.error}</Text>
-      ) : null}
-      {staleDiff ? (
-        <View
-          className="flex-row items-center gap-2 px-4 py-2"
-          style={{ paddingTop: contentTopInset + 8 }}
-        >
-          <Text className="min-w-0 flex-1 text-xs text-foreground-muted">
-            <T>The branch changed. Reload before adding line comments.</T>
-          </Text>
-          <Button
-            label={gt`Reload changes`}
-            onPress={() => {
-              if (resetOnReload) navigation.setParams(resetOnReload);
-              const target = requestTarget(route.params);
-              // The host keeps answers from before the push, viewed marks among them.
-              void runAtomCommand(
-                registry,
-                composerPullRequests.invalidate,
-                { environmentId: target.environmentId, input: { reference: target.input } },
-                { reportFailure: false },
-              ).finally(() => {
-                result.refresh();
-                registry.refresh(composerPullRequests.filesViewed(target));
-                // Set with the diff refresh, not before it: until then the old rows are on screen
-                // and must stay stale so a line comment cannot anchor to them under the new head.
-                const head = AsyncResult.getOrElse(
-                  registry.get(composerPullRequests.detail(target)),
-                  () => null,
-                )?.headSha;
-                setDiffHead({ scopeKey, sha: head ?? null });
-                jumpedUnder.current = null;
-                setSelectedRowId(null);
-                setFoldChoices(new Map());
-              });
-            }}
-          />
-        </View>
-      ) : null}
-      <ScreenContent>
-        <View className="flex-1" collapsable={false}>
-          {loadingDiff || result.error ? (
-            <View style={{ paddingTop: staleDiff ? 0 : contentTopInset }}>
-              <PullRequestReadStatus
-                pending={loadingDiff}
-                error={result.error}
-                terminology={terminology}
-              />
-            </View>
-          ) : null}
-          {NativeDiffView && data.rows.length && !seekingFile ? (
-            <View className="flex-1" collapsable={false}>
-              <NativeDiffView
-                {...pullRequestDiffInitialPosition(targetFile?.id, focusIndex)}
-                nativeViewRef={nativeView}
-                refreshing={result.refreshing}
-                onPullToRefresh={result.onPullRefresh}
-                style={StyleSheet.absoluteFill}
-                loadingFallback={
-                  <PullRequestReadStatus pending error={null} terminology={terminology} />
-                }
-                rowsJson={bridge.rowsJson}
-                themeJson={bridge.themeJson}
-                styleJson={bridge.styleJson}
-                tokensPatchJson={bridge.tokensPatchJson}
-                tokensResetKey={bridge.tokensResetKey}
-                collapsedFileIdsJson={bridge.collapsedFileIdsJson}
-                onDebug={onDebug}
-                viewedFileIdsJson={bridge.viewedFileIdsJson}
-                selectedRowIdsJson={bridge.selectedRowIdsJson}
-                onPressLine={(event) => {
-                  const rowId = event.nativeEvent.rowId ?? null;
-                  setSelectedRowId(rowId);
-                  if (event.nativeEvent.gesture !== "longPress") commentOnLine(rowId);
-                }}
-                onToggleViewedFile={(event) => {
-                  const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
-                  if (!file || (!commit && !viewed.canToggle)) return;
-                  setFoldChoices((current) => withFileDiffFold(current, file.id, undefined));
-                  if (commit)
-                    setCommitViewedPaths((current) => {
-                      const next = new Set(current);
-                      if (next.has(file.path)) next.delete(file.path);
-                      else next.add(file.path);
-                      return next;
+    <FloatingScreen
+      surface="screen"
+      header={
+        <AppBar
+          title={title}
+          subtitle={`${commit ? commit.slice(0, 7) : `#${route.params.number}`} · ${gt`${plural(
+            { count: Math.max(reportedFileCount ?? 0, data.files.length) },
+            {
+              one: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} file`,
+              other: part`${{ count: Math.max(reportedFileCount ?? 0, data.files.length) }} files`,
+            },
+          )}`}${
+            filter.hideTestFiles && filter.hiddenCount
+              ? ` · ${gt`${plural(
+                  { count: filter.hiddenCount },
+                  {
+                    one: part`${{ count: filter.hiddenCount }} test hidden`,
+                    other: part`${{ count: filter.hiddenCount }} tests hidden`,
+                  },
+                )}`}`
+              : ""
+          }${
+            filter.hiddenViewedCount
+              ? ` · ${gt`${plural(
+                  { count: filter.hiddenViewedCount },
+                  {
+                    one: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
+                    other: part`${{ count: filter.hiddenViewedCount }} viewed hidden`,
+                  },
+                )}`}`
+              : ""
+          }`}
+          onBack={() => navigation.goBack()}
+          hideBottomBorder
+          menus={verticalControls ? undefined : [diffMenu]}
+        />
+      }
+      overlay={
+        <PullRequestActionToolbar
+          pr={detail.data}
+          params={route.params}
+          reviewedHeadSha={diffHead.sha ?? undefined}
+          filePath={visibleFile?.path}
+          menu={diffMenu}
+          onOpenFiles={() => navigation.navigate("PullRequestFiles", route.params)}
+          onHeightChange={setToolbarHeight}
+        />
+      }
+    >
+      <View className="flex-1" collapsable={false}>
+        {hasTopBanner ? (
+          <View style={{ paddingTop: contentTopInset + 4 }}>
+            {replacingDraftId ? (
+              <Text className="px-4 py-2 text-xs text-foreground-muted">
+                <T>Select a current line, then choose “Move draft to this line” from its menu.</T>
+              </Text>
+            ) : null}
+            {viewed.error ? (
+              <Text className="px-4 py-2 text-xs text-danger-foreground">{viewed.error}</Text>
+            ) : null}
+            {staleDiff ? (
+              <View className="flex-row items-center gap-2 px-4 py-2">
+                <Text className="min-w-0 flex-1 text-xs text-foreground-muted">
+                  <T>The branch changed. Reload before adding line comments.</T>
+                </Text>
+                <Button
+                  label={gt`Reload changes`}
+                  onPress={() => {
+                    if (resetOnReload) navigation.setParams(resetOnReload);
+                    const target = requestTarget(route.params);
+                    // The host keeps answers from before the push, viewed marks among them.
+                    void runAtomCommand(
+                      registry,
+                      composerPullRequests.invalidate,
+                      { environmentId: target.environmentId, input: { reference: target.input } },
+                      { reportFailure: false },
+                    ).finally(() => {
+                      result.refresh();
+                      registry.refresh(composerPullRequests.filesViewed(target));
+                      // Set with the diff refresh, not before it: until then the old rows are on screen
+                      // and must stay stale so a line comment cannot anchor to them under the new head.
+                      const head = AsyncResult.getOrElse(
+                        registry.get(composerPullRequests.detail(target)),
+                        () => null,
+                      )?.headSha;
+                      setDiffHead({ scopeKey, sha: head ?? null });
+                      jumpedUnder.current = null;
+                      setSelectedRowId(null);
+                      setFoldChoices(new Map());
                     });
-                  else void viewed.toggle(file.path);
-                }}
-                onPressNotice={(event) => {
-                  const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
-                  if (file) result.loadWithheldFile(file.path);
-                }}
-                onToggleComment={(event) => {
-                  const id = event.nativeEvent.commentId;
-                  if (id?.startsWith("discussion:"))
-                    navigation.navigate("PullRequestDiscussion", {
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {loadingDiff || result.error ? (
+          <View style={{ paddingTop: hasTopBanner ? 0 : contentTopInset }}>
+            <PullRequestReadStatus
+              pending={loadingDiff}
+              error={result.error}
+              terminology={terminology}
+            />
+          </View>
+        ) : null}
+        {NativeDiffView && data.rows.length && !seekingFile ? (
+          <View className="flex-1" collapsable={false}>
+            <NativeDiffView
+              {...pullRequestDiffInitialPosition(targetFile?.id, focusIndex)}
+              nativeViewRef={nativeView}
+              refreshing={result.refreshing}
+              onPullToRefresh={result.onPullRefresh}
+              style={StyleSheet.absoluteFill}
+              loadingFallback={
+                <PullRequestReadStatus pending error={null} terminology={terminology} />
+              }
+              rowsJson={bridge.rowsJson}
+              themeJson={bridge.themeJson}
+              styleJson={bridge.styleJson}
+              tokensPatchJson={bridge.tokensPatchJson}
+              tokensResetKey={bridge.tokensResetKey}
+              collapsedFileIdsJson={bridge.collapsedFileIdsJson}
+              onDebug={onDebug}
+              viewedFileIdsJson={bridge.viewedFileIdsJson}
+              selectedRowIdsJson={bridge.selectedRowIdsJson}
+              onPressLine={(event) => {
+                const rowId = event.nativeEvent.rowId ?? null;
+                setSelectedRowId(rowId);
+                if (event.nativeEvent.gesture !== "longPress") commentOnLine(rowId);
+              }}
+              onToggleViewedFile={(event) => {
+                const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
+                if (!file || (!commit && !viewed.canToggle)) return;
+                setFoldChoices((current) => withFileDiffFold(current, file.id, undefined));
+                if (commit)
+                  setCommitViewedPaths((current) => {
+                    const next = new Set(current);
+                    if (next.has(file.path)) next.delete(file.path);
+                    else next.add(file.path);
+                    return next;
+                  });
+                else void viewed.toggle(file.path);
+              }}
+              onPressNotice={(event) => {
+                const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
+                if (file) result.loadWithheldFile(file.path);
+              }}
+              onToggleComment={(event) => {
+                const id = event.nativeEvent.commentId;
+                if (id?.startsWith("discussion:"))
+                  navigation.navigate("PullRequestDiscussion", {
+                    ...route.params,
+                    discussionId: id.slice("discussion:".length),
+                  });
+                if (id?.startsWith("draft:")) {
+                  const draft = reviewDraft.draft.comments.find(
+                    (draft) => draft.id === id.slice("draft:".length),
+                  );
+                  if (draft)
+                    navigation.navigate("PullRequestInlineComment", {
                       ...route.params,
-                      discussionId: id.slice("discussion:".length),
+                      ...draft,
+                      draftId: draft.id,
                     });
-                  if (id?.startsWith("draft:")) {
-                    const draft = reviewDraft.draft.comments.find(
-                      (draft) => draft.id === id.slice("draft:".length),
-                    );
-                    if (draft)
-                      navigation.navigate("PullRequestInlineComment", {
-                        ...route.params,
-                        ...draft,
-                        draftId: draft.id,
-                      });
-                  }
-                }}
-                onToggleFile={onToggleFile}
-                onVisibleFileChange={(event) => setVisibleFileId(event.nativeEvent.fileId ?? null)}
-                appearanceScheme={themeAppearance}
-                rowHeight={nativeReviewDiffStyle.rowHeight}
-                contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
-                contentInsetTop={staleDiff ? 0 : contentTopInset}
-                contentInsetBottom={Platform.OS === "android" ? toolbarHeight : insets.bottom}
-                contentResetKey={`pull-request:${route.params.environmentId}:${route.params.repository}:${route.params.number}:${commit ?? "all"}`}
-              />
-            </View>
-          ) : filter.hiddenViewedCount > 0 &&
-            !data.rows.length &&
-            !result.isPending &&
-            !result.error &&
-            !seekingFile ? (
-            <View style={{ paddingTop: contentTopInset }}>
-              <EmptyState
-                title={gt`All files are hidden`}
-                detail={gt`Viewed files are hidden from this review.`}
-                action={
-                  <Button
-                    label={gt`Show viewed files`}
-                    tone="contrast"
-                    onPress={filter.showViewedFiles}
-                  />
                 }
-                variant="plain"
-              />
-            </View>
-          ) : filter.hiddenCount > 0 &&
-            !data.rows.length &&
-            !result.isPending &&
-            !result.error &&
-            !seekingFile ? (
-            <View style={{ paddingTop: contentTopInset }}>
-              <EmptyState
-                title={gt`Only test files changed`}
-                detail={gt`Test files are hidden from this review.`}
-                action={
-                  <Button label={gt`Show test files`} tone="contrast" onPress={filter.showAll} />
-                }
-                variant="plain"
-              />
-            </View>
-          ) : !result.isPending && !result.error && !seekingFile ? (
+              }}
+              onToggleFile={onToggleFile}
+              onVisibleFileChange={(event) => setVisibleFileId(event.nativeEvent.fileId ?? null)}
+              appearanceScheme={themeAppearance}
+              rowHeight={nativeReviewDiffStyle.rowHeight}
+              contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
+              contentInsetTop={hasTopBanner ? 0 : contentTopInset}
+              contentInsetBottom={Platform.OS === "android" ? toolbarHeight : insets.bottom}
+              contentResetKey={`pull-request:${route.params.environmentId}:${route.params.repository}:${route.params.number}:${commit ?? "all"}`}
+            />
+          </View>
+        ) : filter.hiddenViewedCount > 0 &&
+          !data.rows.length &&
+          !result.isPending &&
+          !result.error &&
+          !seekingFile ? (
+          <View style={{ paddingTop: hasTopBanner ? 0 : contentTopInset }}>
+            <EmptyState
+              title={gt`All files are hidden`}
+              detail={gt`Viewed files are hidden from this review.`}
+              action={
+                <Button
+                  label={gt`Show viewed files`}
+                  tone="contrast"
+                  onPress={filter.showViewedFiles}
+                />
+              }
+              variant="plain"
+            />
+          </View>
+        ) : filter.hiddenCount > 0 &&
+          !data.rows.length &&
+          !result.isPending &&
+          !result.error &&
+          !seekingFile ? (
+          <View style={{ paddingTop: hasTopBanner ? 0 : contentTopInset }}>
+            <EmptyState
+              title={gt`Only test files changed`}
+              detail={gt`Test files are hidden from this review.`}
+              action={
+                <Button label={gt`Show test files`} tone="contrast" onPress={filter.showAll} />
+              }
+              variant="plain"
+            />
+          </View>
+        ) : !result.isPending && !result.error && !seekingFile ? (
+          <View style={{ paddingTop: hasTopBanner ? 0 : contentTopInset }}>
             <EmptyState
               title={gt`Diff unavailable`}
               detail={gt`Open this ${select(
@@ -1820,38 +1850,25 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
               )} on its provider to view the changes.`}
               variant="plain"
             />
-          ) : null}
-          {result.nextCursor && result.isPending && data.rows.length && !seekingFile ? (
-            <View className="flex-row items-center justify-center gap-2 py-2">
-              <AppActivityIndicator size="small" />
-              <Text className="text-xs text-foreground-muted">
-                <T>Loading more files…</T>
-              </Text>
-            </View>
-          ) : null}
-          {result.error && result.nextCursor ? (
-            <View className="self-center">
-              <Button
-                label={gt`Retry loading remaining files`}
-                tone="text"
-                onPress={result.retry}
-              />
-            </View>
-          ) : null}
-          {parsed.kind === "files" && parsed.notice ? (
-            <Text className="px-4 py-2 text-2xs text-foreground-muted">{parsed.notice}</Text>
-          ) : null}
-        </View>
-      </ScreenContent>
-      <PullRequestActionToolbar
-        pr={detail.data}
-        params={route.params}
-        reviewedHeadSha={diffHead.sha ?? undefined}
-        filePath={visibleFile?.path}
-        menu={diffMenu}
-        onOpenFiles={() => navigation.navigate("PullRequestFiles", route.params)}
-        onHeightChange={setToolbarHeight}
-      />
-    </View>
+          </View>
+        ) : null}
+        {result.nextCursor && result.isPending && data.rows.length && !seekingFile ? (
+          <View className="flex-row items-center justify-center gap-2 py-2">
+            <AppActivityIndicator size="small" />
+            <Text className="text-xs text-foreground-muted">
+              <T>Loading more files…</T>
+            </Text>
+          </View>
+        ) : null}
+        {result.error && result.nextCursor ? (
+          <View className="self-center">
+            <Button label={gt`Retry loading remaining files`} tone="text" onPress={result.retry} />
+          </View>
+        ) : null}
+        {parsed.kind === "files" && parsed.notice ? (
+          <Text className="px-4 py-2 text-2xs text-foreground-muted">{parsed.notice}</Text>
+        ) : null}
+      </View>
+    </FloatingScreen>
   );
 }

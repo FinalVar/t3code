@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { GlassSurface } from "../../components/ui/GlassSurface";
 import { AccountLimits, ResetCredits } from "../usage/UsageLimitsSection";
 
 export function ComposerUsageLimits({
@@ -32,7 +33,7 @@ export function ComposerUsageLimits({
     </Pressable>
   );
   return (
-    <View className="overflow-hidden rounded-[20px] border-continuous bg-card">
+    <GlassSurface fallbackClassName="bg-card" cornerRadius={20} style={{ borderRadius: 20 }}>
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={{ maxHeight }}>
         {report.accounts.map((account, index) => {
           const resetCreditInput =
@@ -94,6 +95,6 @@ export function ComposerUsageLimits({
           </Text>
         ))}
       </ScrollView>
-    </View>
+    </GlassSurface>
   );
 }

@@ -16,6 +16,13 @@ import { withUniwind } from "uniwind";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
+import {
+  GlassPress,
+  LiquidGlass,
+  LiquidGlassScope,
+  LiquidGlassTarget,
+  useHasLiquidGlass,
+} from "../../components/ui/LiquidGlass";
 import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useBarInset } from "../../components/ui/useBarInset";
@@ -87,17 +94,21 @@ export function BrowserChrome(props: {
   });
   if (!overlay) {
     return (
-      <>
+      <LiquidGlassScope>
         {bar}
-        <View className="flex-1">{page}</View>
-      </>
+        <LiquidGlassTarget style={{ flex: 1 }}>
+          <View className="flex-1">{page}</View>
+        </LiquidGlassTarget>
+      </LiquidGlassScope>
     );
   }
   return (
-    <View className="flex-1">
-      {page}
-      <View className="absolute inset-x-0 top-0">{bar}</View>
-    </View>
+    <LiquidGlassScope>
+      <View className="flex-1">
+        <LiquidGlassTarget style={{ flex: 1 }}>{page}</LiquidGlassTarget>
+        <View className="absolute inset-x-0 top-0">{bar}</View>
+      </View>
+    </LiquidGlassScope>
   );
 }
 
@@ -180,18 +191,30 @@ function BrowserBar(
               : "flex-row items-center gap-2 px-3"
           }
         >
-          <RoundButton icon="xmark" label={gt`Close browser`} ink={ink} onPress={props.onClose} />
+          <RoundButton
+            icon="xmark"
+            label={gt`Close browser`}
+            ink={ink}
+            fallbackColor={surface}
+            onPress={props.onClose}
+          />
           {props.canGoBack ? (
             <RoundButton
               icon="chevron.left"
               label={gt({ context: "browser history" })`Back`}
               ink={ink}
+              fallbackColor={surface}
               onPress={props.onBack}
             />
           ) : null}
           {/* On a tablet the address stays a readable width, centered between the buttons. */}
           <View className="min-w-0 flex-1 items-center">
-            <Glass ink={ink} className="h-11 w-full max-w-2xl flex-row items-center rounded-full">
+            <Glass
+              ink={ink}
+              variant="pill"
+              fallbackColor={surface}
+              className="h-11 w-full max-w-2xl flex-row items-center rounded-full"
+            >
               <TextInput
                 accessibilityLabel={gt({ context: "browser address bar" })`Address`}
                 editable={props.editable}
@@ -240,6 +263,7 @@ function BrowserBar(
               icon="arrow.up.left.and.arrow.down.right"
               label={gt`Maximize page`}
               ink={ink}
+              fallbackColor={surface}
               onPress={props.onMaximize}
             />
           ) : null}
@@ -258,7 +282,12 @@ function BrowserBar(
           accessibilityLabel={gt`Address ${{ url: props.url }}. Show the browser controls`}
           onPress={props.onExpand}
         >
-          <Glass ink={ink} className="h-7 justify-center rounded-full px-3.5">
+          <Glass
+            ink={ink}
+            variant="pill"
+            fallbackColor={surface}
+            className="h-7 justify-center rounded-full px-3.5"
+          >
             <AppText numberOfLines={1} className="text-xs" style={{ color: inkColor }}>
               {hostOf(props.url)}
             </AppText>
@@ -343,27 +372,41 @@ function RoundButton(props: {
   readonly icon: AppSymbolName;
   readonly label: string;
   readonly ink: Ink;
+  readonly fallbackColor?: string;
   readonly onPress: () => void;
 }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={props.label} onPress={props.onPress}>
-      <Glass ink={props.ink} className="size-10 items-center justify-center rounded-full">
-        <SymbolView
-          name={props.icon}
-          size={17}
-          tintColor={props.ink === "light" ? "#ffffff" : "#000000"}
-        />
-      </Glass>
-    </Pressable>
+    <GlassPress>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.label}
+        onPress={props.onPress}
+      >
+        <Glass
+          ink={props.ink}
+          fallbackColor={props.fallbackColor}
+          className="size-10 items-center justify-center rounded-full"
+        >
+          <SymbolView
+            name={props.icon}
+            size={17}
+            tintColor={props.ink === "light" ? "#ffffff" : "#000000"}
+          />
+        </Glass>
+      </Pressable>
+    </GlassPress>
   );
 }
 
-/** Liquid glass where iOS has it, matched to the page's lightness rather than the app's. */
+/** Liquid glass where the platform has it, matched to the page's lightness rather than the app's. */
 function Glass(props: {
   readonly ink: Ink;
+  readonly variant?: "regular" | "pill";
+  readonly fallbackColor?: string;
   readonly className: string;
   readonly children: ReactNode;
 }) {
+  const hasLiquidGlass = useHasLiquidGlass();
   if (Platform.OS === "ios" && isGlassEffectAPIAvailable()) {
     return (
       <StyledGlassView
@@ -374,6 +417,19 @@ function Glass(props: {
       >
         {props.children}
       </StyledGlassView>
+    );
+  }
+  if (Platform.OS === "android" && hasLiquidGlass) {
+    return (
+      <View collapsable={false} className={props.className}>
+        <LiquidGlass
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          variant={props.variant ?? "regular"}
+          fallbackColor={props.fallbackColor}
+        />
+        {props.children}
+      </View>
     );
   }
   return (

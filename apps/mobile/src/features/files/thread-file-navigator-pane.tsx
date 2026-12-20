@@ -2,10 +2,9 @@ import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/files
 import { environmentSession } from "../../state/session";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { AppBar } from "../../components/ui/AppBar";
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen } from "../../components/ui/FloatingScreen";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { SheetPane } from "../../components/ui/SheetPane";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentPresentation } from "../../state/presentation";
@@ -88,18 +87,24 @@ export function ThreadFileNavigatorPane(props: {
   );
 
   return (
-    <SheetPane>
-      <AppBar
-        title={gt({ context: "screen title, workspace files" })`Files`}
-        subtitle={props.projectName}
-        search={{
-          value: searchQuery,
-          onChangeText: setSearchQuery,
-          placeholder: gt`Search files`,
-        }}
-        refresh={{ accessibilityLabel: gt`Refresh files`, onPress: entriesQuery.refresh }}
-      />
-      <ScreenContent insetHorizontal>{fileTree}</ScreenContent>
-    </SheetPane>
+    <FloatingScreen
+      surface="sheet"
+      insetHorizontal
+      header={
+        <AppBar
+          title={gt({ context: "screen title, workspace files" })`Files`}
+          subtitle={props.projectName}
+          hideBottomBorder
+          search={{
+            value: searchQuery,
+            onChangeText: setSearchQuery,
+            placeholder: gt`Search files`,
+          }}
+          refresh={{ accessibilityLabel: gt`Refresh files`, onPress: entriesQuery.refresh }}
+        />
+      }
+    >
+      {fileTree}
+    </FloatingScreen>
   );
 }

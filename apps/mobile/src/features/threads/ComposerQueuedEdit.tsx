@@ -8,6 +8,8 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { GlassSurface } from "../../components/ui/GlassSurface";
+import { useHasLiquidGlass } from "../../components/ui/LiquidGlass";
 import { useAssetUrl } from "../../state/assets";
 import { assetImageSource } from "../../lib/assetImageSource";
 
@@ -16,8 +18,9 @@ export function ComposerQueuedEditBanner(props: {
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
-  return (
-    <View className="flex-row items-center gap-2 px-4 pb-2">
+  const hasLiquidGlass = useHasLiquidGlass();
+  const content = (
+    <>
       <SymbolView name="pencil" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         <T>Editing queued message</T>
@@ -29,8 +32,24 @@ export function ComposerQueuedEditBanner(props: {
         disabled={props.saving}
         onPress={props.onCancel}
       />
-    </View>
+    </>
   );
+  if (hasLiquidGlass) {
+    return (
+      <View className="pb-2">
+        <GlassSurface
+          chrome="none"
+          glassVariant="pill"
+          cornerRadius={20}
+          className="flex-row items-center gap-2 pl-4 pr-2"
+          style={{ borderRadius: 20 }}
+        >
+          {content}
+        </GlassSurface>
+      </View>
+    );
+  }
+  return <View className="flex-row items-center gap-2 px-4 pb-2">{content}</View>;
 }
 
 export function ComposerQueuedEditAttachments(props: {

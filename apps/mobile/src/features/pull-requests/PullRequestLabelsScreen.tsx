@@ -113,7 +113,7 @@ export function PullRequestLabelsScreen({ route }: StaticScreenProps<PullRequest
       query={query}
       onQueryChange={setQuery}
     >
-      {({ paddingBottom }) => (
+      {({ paddingTop, paddingBottom }) => (
         <LegendList
           renderScrollComponent={NativeScrollView}
           data={candidates}
@@ -127,7 +127,7 @@ export function PullRequestLabelsScreen({ route }: StaticScreenProps<PullRequest
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop, paddingBottom }}
           ListHeaderComponent={
             readOnlyReason ? (
               <View className="pb-3">

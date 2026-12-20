@@ -6,6 +6,7 @@ import { cn } from "../../lib/cn";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { GlassSurface } from "./GlassSurface";
+import { useHasLiquidGlass } from "./LiquidGlass";
 
 export function Notice(props: {
   readonly message: string;
@@ -17,6 +18,7 @@ export function Notice(props: {
   readonly dismissLabel?: string;
 }) {
   const gt = useGT();
+  const hasLiquidGlass = useHasLiquidGlass();
   const danger = props.tone === "danger";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announces the message to VoiceOver through AccessibilityInfo
   useEffect(() => {
@@ -68,7 +70,7 @@ export function Notice(props: {
       ) : null}
     </View>
   );
-  if (props.floating && Platform.OS === "ios")
+  if (props.floating && (Platform.OS === "ios" || hasLiquidGlass))
     return (
       <GlassSurface className="p-4" style={{ borderRadius: 20 }}>
         {content}

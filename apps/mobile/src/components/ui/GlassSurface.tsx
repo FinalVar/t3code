@@ -109,6 +109,7 @@ export function GlassSurface({
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           variant={glassVariant}
+          fallbackColor={typeof fallbackColor === "string" ? fallbackColor : undefined}
           cornerRadius={
             cornerRadius ?? (typeof flatRadius === "number" ? flatRadius : MOBILE_SHAPE.glass)
           }

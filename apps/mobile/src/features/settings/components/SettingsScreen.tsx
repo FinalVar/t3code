@@ -1,9 +1,14 @@
 import { useRoute } from "@react-navigation/native";
-import { use, type ReactNode } from "react";
-import { Platform, View } from "react-native";
+import type { ReactNode } from "react";
+import { Platform } from "react-native";
 
 import type { AppBarProps } from "../../../components/ui/AppBar.types";
 import { AppBar } from "../../../components/ui/AppBar";
+import {
+  FLOATING_SCREEN_TOP_GAP,
+  FloatingScreen,
+  useFloatingScreenInset,
+} from "../../../components/ui/FloatingScreen";
 import { ScreenContent as SettingsScreenContent } from "../../../components/ui/ScreenContent";
 import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
 import { useDeviceType } from "../../../native/native-layout-metrics";
@@ -12,30 +17,16 @@ import { useSettingsPageBack } from "../useSettingsPageBack";
 import {
   ScreenScrollViewBottomInset,
   ScreenScrollViewSurface,
-  ScreenScrollViewTopInset,
 } from "../../../components/ui/ScreenScrollView";
-import { FloatingBarContext } from "../../../components/ui/FloatingBar";
-import { LiquidGlassScope, LiquidGlassTarget } from "../../../components/ui/LiquidGlass";
-import { RoutedFormSheetContext } from "../../../components/ui/RoutedFormSheetContext";
-import { useBarInset } from "../../../components/ui/useBarInset";
-import { useAdaptiveWorkspaceLayout } from "../../layout/adaptive-workspace-context";
 
 export { SettingsScreenContent };
 
-// Keeps the first section clear of the bar's glass while the page rests at the top.
-const FLOATING_BAR_CONTENT_GAP = 12;
-
 /**
- * Android phones float a settings page's bar over its content as liquid glass, as iOS does; this is
+ * Android floats a settings page's bar over its content as liquid glass, as iOS does; this is
  * where the page's content starts. Pages whose own list is not a ScreenScrollView pad by it.
  */
 export function useSettingsBarOverlap(): number {
-  const inFormSheet = use(RoutedFormSheetContext);
-  const { layout } = useAdaptiveWorkspaceLayout();
-  const barInset = useBarInset();
-  return Platform.OS === "android" && !inFormSheet && !layout.usesSplitView
-    ? barInset + FLOATING_BAR_CONTENT_GAP
-    : 0;
+  return useFloatingScreenInset(FLOATING_SCREEN_TOP_GAP);
 }
 
 export function SettingsScreen(
@@ -59,8 +50,8 @@ export function SettingsScreen(
     props.workspaceRoot ||
     (Platform.OS !== "android" && workspace !== null && route.name === "Settings");
 
-  const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
-  const barOverlap = useSettingsBarOverlap();
+  const surface = workspaceRoot || cover ? "screen" : "sheet";
+  const surfaceClassName = surface === "screen" ? "bg-screen" : "bg-sheet";
 
   const bar = (
     <AppBar
@@ -75,36 +66,12 @@ export function SettingsScreen(
       hideBottomBorder
     />
   );
-  const body = (
-    <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
-      <ScreenScrollViewSurface value={surfaceClassName}>
-        <SettingsScreenContent>{props.children}</SettingsScreenContent>
-      </ScreenScrollViewSurface>
-    </ScreenScrollViewBottomInset>
-  );
 
-  if (barOverlap === 0) {
-    return (
-      <View collapsable={false} className={`flex-1 ${surfaceClassName}`}>
-        {bar}
-        {body}
-      </View>
-    );
-  }
-
-  // The page runs under the bar; the bar draws on top and samples it as glass.
   return (
-    <View collapsable={false} className={`flex-1 ${surfaceClassName}`}>
-      <LiquidGlassScope>
-        <FloatingBarContext value>
-          <ScreenScrollViewTopInset value={barOverlap}>
-            <LiquidGlassTarget style={{ flex: 1 }}>{body}</LiquidGlassTarget>
-          </ScreenScrollViewTopInset>
-          <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
-            {bar}
-          </View>
-        </FloatingBarContext>
-      </LiquidGlassScope>
-    </View>
+    <FloatingScreen surface={surface} header={bar}>
+      <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
+        <ScreenScrollViewSurface value={surfaceClassName}>{props.children}</ScreenScrollViewSurface>
+      </ScreenScrollViewBottomInset>
+    </FloatingScreen>
   );
 }

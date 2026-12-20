@@ -18,8 +18,8 @@ export function WorkspaceFileVideoPreview(props: {
 
   return (
     <View
-      className="flex-1 items-center justify-center bg-sheet px-4 pt-4"
-      style={{ marginTop: barOverlap, paddingBottom: Math.max(insets.bottom, 16) }}
+      className="flex-1 items-center justify-center bg-sheet px-4"
+      style={{ paddingTop: 16 + barOverlap, paddingBottom: Math.max(insets.bottom, 16) }}
     >
       <MediaVideoPlayer
         uri={uri}

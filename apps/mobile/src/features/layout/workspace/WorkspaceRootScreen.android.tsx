@@ -7,6 +7,7 @@ import { useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { AppBar } from "../../../components/ui/AppBar";
+import { FloatingScreen } from "../../../components/ui/FloatingScreen";
 import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
@@ -71,15 +72,22 @@ function WorkspaceRoot() {
     ) : layout.usesSplitView ? (
       <>
         <NativeStackScreenOptions options={{ headerShown: false }} />
-        <AppBar
-          embedded
-          title={
-            tab === "issues"
-              ? gt({ context: "screen title, list of issues" })`Issues`
-              : gt`Pull requests`
+        <FloatingScreen
+          surface="screen"
+          header={
+            <AppBar
+              embedded
+              hideBottomBorder
+              title={
+                tab === "issues"
+                  ? gt({ context: "screen title, list of issues" })`Issues`
+                  : gt`Pull requests`
+              }
+            />
           }
-        />
-        <WorkspaceEmptyDetail tab={tab} />
+        >
+          <WorkspaceEmptyDetail tab={tab} />
+        </FloatingScreen>
       </>
     ) : tab === "issues" ? (
       <IssuesScreen

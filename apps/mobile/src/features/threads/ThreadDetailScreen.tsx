@@ -1876,11 +1876,21 @@ function ThreadDetailBody(
       <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
-        props.draftMode.content(
-          navigationHeaderHeight,
-          liveKeyboardHeight + estimatedOverlayHeight + 24,
-          draftViewportHeight,
-        )
+        <LiquidGlassTarget style={{ flex: 1 }}>
+          <View
+            pointerEvents="none"
+            className={
+              Platform.OS === "android"
+                ? "absolute inset-0 bg-thread-canvas"
+                : "absolute inset-0 bg-screen"
+            }
+          />
+          {props.draftMode.content(
+            navigationHeaderHeight,
+            liveKeyboardHeight + estimatedOverlayHeight + 24,
+            draftViewportHeight,
+          )}
+        </LiquidGlassTarget>
       ) : showContent ? (
         <View
           style={{ flex: 1 }}
@@ -1928,7 +1938,16 @@ function ThreadDetailBody(
           </LiquidGlassTarget>
         </View>
       ) : (
-        <View className="flex-1" />
+        <LiquidGlassTarget style={{ flex: 1 }}>
+          <View
+            pointerEvents="none"
+            className={
+              Platform.OS === "android"
+                ? "absolute inset-0 bg-thread-canvas"
+                : "absolute inset-0 bg-screen"
+            }
+          />
+        </LiquidGlassTarget>
       )}
 
       {showContent ? (

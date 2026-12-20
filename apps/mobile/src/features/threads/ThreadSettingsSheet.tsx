@@ -44,7 +44,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { READABLE_WIDTH_STYLE, ROW_MIN_HEIGHT } from "../../components/ui/listMetrics";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, {
@@ -101,7 +101,8 @@ import { environmentServerConfigsAtom, serverEnvironment } from "../../state/ser
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
-import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
+import { useHasLiquidGlass } from "../../components/ui/LiquidGlass";
 import {
   createProviderCatalogRefreshRunner,
   providerCatalogRefreshError,
@@ -939,7 +940,7 @@ function ThreadSettingsOptionsItem(props: {
   );
 }
 
-function ModelRail() {
+function ModelRail(props: { readonly topInset?: number }) {
   const gt = useGT();
   const session = useThreadSettingsSession();
   const choices = [
@@ -958,7 +959,8 @@ function ModelRail() {
     <View className="w-[58px] items-center">
       <ScrollView
         className="w-full flex-1"
-        contentContainerClassName="items-center gap-[4px] pt-[7px] pb-[12px]"
+        contentContainerClassName="items-center gap-[4px] pb-[12px]"
+        contentContainerStyle={{ paddingTop: 7 + (props.topInset ?? 0) }}
         contentInsetAdjustmentBehavior="never"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -1173,17 +1175,25 @@ function ThreadSettingsMainContent(props: {
     }
     return options;
   };
+  const hasLiquidGlass = useHasLiquidGlass();
+  const scrollsUnderBar = Platform.OS === "android" && props.topInset > 0;
 
   return (
     <View
       className="flex-1 flex-row bg-screen"
       style={[
         READABLE_WIDTH_STYLE,
-        { paddingTop: props.topInset, paddingBottom: props.bottomInset },
+        {
+          paddingTop: scrollsUnderBar ? 0 : props.topInset,
+          paddingBottom: props.bottomInset,
+        },
       ]}
     >
-      <ModelRail />
-      <View className="my-2 w-px bg-foreground/[0.08]" />
+      <ModelRail topInset={scrollsUnderBar ? props.topInset : 0} />
+      <View
+        className="mb-2 w-px bg-foreground/[0.08]"
+        style={{ marginTop: 8 + (scrollsUnderBar ? props.topInset : 0) }}
+      />
       <View className="flex-1" onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         <View className="flex-1">
           {
@@ -1193,7 +1203,10 @@ function ThreadSettingsMainContent(props: {
               automaticallyAdjustsScrollIndicatorInsets
               key={searching ? "search" : session.rail}
               className="flex-1"
-              contentContainerStyle={{ paddingTop: 6, paddingBottom: pinsOptions ? 20 : 16 }}
+              contentContainerStyle={{
+                paddingTop: 6 + (scrollsUnderBar ? props.topInset : 0),
+                paddingBottom: pinsOptions ? 20 : 16,
+              }}
               contentInsetAdjustmentBehavior="never"
               data={listItems}
               estimatedItemSize={50}
@@ -1218,7 +1231,9 @@ function ThreadSettingsMainContent(props: {
               showsVerticalScrollIndicator={false}
             />
           }
-          {props.topInset > 0 ? <PickerFade edge="top" colorClassName="accent-screen" /> : null}
+          {props.topInset > 0 && !hasLiquidGlass ? (
+            <PickerFade edge="top" colorClassName="accent-screen" />
+          ) : null}
           {pinsOptions ? <PickerFade edge="bottom" colorClassName="accent-screen" /> : null}
         </View>
         {pinsOptions ? options : null}
@@ -1234,7 +1249,9 @@ function ThreadSettingsModelsScreen() {
   const session = useThreadSettingsSession();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const overlap = useBarOverlap();
+  const iosOverlap = useBarOverlap();
+  const androidBarInset = useFloatingScreenInset();
+  const overlap = Platform.OS === "android" ? androidBarInset : iosOverlap;
   const search: AppBarSearch = {
     value: session.searchQuery,
     onChangeText: session.setSearchQuery,
@@ -1245,21 +1262,23 @@ function ThreadSettingsModelsScreen() {
   };
   const searchToolbarInset = useSearchToolbarInset(search);
   return (
-    <>
-      <AppBar
-        title=""
-        onBack={() => navigation.goBack()}
-        search={search}
-        hideBarWithBottomSearch
-        hideBottomBorder
-      />
-      <ScreenContent surface="screen">
-        <ThreadSettingsMainContent
-          topInset={Math.max(searchToolbarInset ? 12 : 0, overlap)}
-          bottomInset={insets.bottom}
+    <FloatingScreen
+      surface="screen"
+      header={
+        <AppBar
+          title=""
+          onBack={() => navigation.goBack()}
+          search={search}
+          hideBarWithBottomSearch
+          hideBottomBorder
         />
-      </ScreenContent>
-    </>
+      }
+    >
+      <ThreadSettingsMainContent
+        topInset={Math.max(searchToolbarInset ? 12 : 0, overlap)}
+        bottomInset={insets.bottom}
+      />
+    </FloatingScreen>
   );
 }
 

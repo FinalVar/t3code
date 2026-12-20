@@ -19,6 +19,7 @@ import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { LoadingStrip } from "../../components/ui/LoadingStrip";
+import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import {
   type NativeReviewDiffViewProps,
@@ -224,6 +225,10 @@ function NativeSourceFileSurface(
   const insets = useSafeAreaInsets();
   const columnMetrics = useNativeColumnLayoutMetrics();
   const safeArea = columnMetrics?.safeArea ?? insets;
+  const contentTopInset = useContentTopInset();
+  const topInset = props.embedded
+    ? 0
+    : (props.headerInsetTop ?? (Platform.OS === "android" ? contentTopInset : safeArea.top));
   const { codeSurface, codeWordBreak, nativeSourceStyle } = useAppearanceCodeSurface();
   const { themeAppearance, themeId } = useAppearancePreferences();
   const appTheme = useUniwindTheme();
@@ -243,7 +248,15 @@ function NativeSourceFileSurface(
 
   return (
     <View className="relative flex-1 bg-sheet">
-      <SourceHighlightStatusView status={status} />
+      <View
+        pointerEvents="none"
+        className={
+          Platform.OS === "android" && topInset > 0 ? "absolute inset-x-0 z-10" : undefined
+        }
+        style={Platform.OS === "android" && topInset > 0 ? { top: topInset } : undefined}
+      >
+        <SourceHighlightStatusView status={status} />
+      </View>
       <NativeView
         collapsable={false}
         testID="source-native-code-view"
@@ -251,7 +264,7 @@ function NativeSourceFileSurface(
         appearanceScheme={themeAppearance}
         contentResetKey={props.path}
         contentWidth={contentWidth}
-        contentInsetTop={props.embedded ? 0 : (props.headerInsetTop ?? safeArea.top)}
+        contentInsetTop={topInset}
         contentInsetBottom={props.embedded ? 0 : safeArea.bottom + (hasSelection ? 128 : 8)}
         initialRowIndex={targetIndex ?? -1}
         rowHeight={nativeSourceStyle.rowHeight ?? codeSurface.rowHeight}
@@ -279,6 +292,9 @@ function NativeSourceFileSurface(
 function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
   const usesAutomaticInsets = Platform.OS === "ios" && !props.embedded;
   const insets = useSafeAreaInsets();
+  const contentTopInset = useContentTopInset();
+  const topInset =
+    props.embedded || usesAutomaticInsets ? 0 : (props.headerInsetTop ?? contentTopInset);
   const appTheme = useUniwindTheme();
   const foreground = appTheme["--color-foreground"];
   const { codeSurface, codeWordBreak, monoFontFamily } = useAppearanceCodeSurface();
@@ -391,6 +407,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
           fontSize: codeSurface.fontSize,
           rowHeight: codeSurface.rowHeight,
           wordBreak: codeWordBreak,
+          paddingTop: topInset,
         }),
       }}
       originWhitelist={["*"]}
@@ -429,7 +446,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         paddingBottom:
           codeSurface.rowHeight +
           (hasSelection ? 128 + (usesAutomaticInsets ? 0 : insets.bottom) : 0),
-        paddingTop: 8,
+        paddingTop: 8 + topInset,
       }}
       renderItem={renderLine}
     />
@@ -444,7 +461,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
       contentContainerStyle={{
         paddingBottom: codeSurface.rowHeight,
         paddingHorizontal: 12,
-        paddingTop: 8,
+        paddingTop: 8 + topInset,
       }}
     >
       {selectableBlock}
@@ -453,7 +470,17 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
 
   return (
     <View className="relative flex-1 bg-sheet">
-      {usesWebSelection ? null : <SourceHighlightStatusView status={status} />}
+      {usesWebSelection ? null : (
+        <View
+          pointerEvents="none"
+          className={
+            Platform.OS === "android" && topInset > 0 ? "absolute inset-x-0 z-10" : undefined
+          }
+          style={Platform.OS === "android" && topInset > 0 ? { top: topInset } : undefined}
+        >
+          <SourceHighlightStatusView status={status} />
+        </View>
+      )}
       {usesLineList ? (
         codeWordBreak ? (
           list

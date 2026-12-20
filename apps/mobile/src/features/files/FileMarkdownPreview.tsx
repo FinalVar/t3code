@@ -6,8 +6,9 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
+import { useContentTopInset } from "../../components/ui/useBarInset";
 import {
   LARGE_MARKDOWN_CHUNK_MAX_CHARS,
   splitMarkdown,
@@ -98,10 +99,13 @@ export function FileMarkdownPreview(props: {
   readonly markdown: string;
   readonly relativePath: string;
   readonly threadId: ThreadId | null;
+  readonly headerInsetTop?: number;
   readonly onRefresh?: () => Promise<void> | void;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const contentTopInset = useContentTopInset();
+  const topInset = props.headerInsetTop ?? contentTopInset;
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [expandedFile, setExpandedFile] = useState<FilePreviewSource | null>(null);
   const [expandedVideo, setExpandedVideo] = useState<VideoPreviewSource | null>(null);
@@ -284,6 +288,7 @@ export function FileMarkdownPreview(props: {
       <SourceFileSurface
         contents={props.markdown}
         path={props.relativePath}
+        headerInsetTop={props.headerInsetTop}
         onRefresh={props.onRefresh}
       />
     );
@@ -302,7 +307,11 @@ export function FileMarkdownPreview(props: {
           chunks.length
         }
         recycleItems={false}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 18 }}
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingTop: 18 + (Platform.OS === "android" ? topInset : 0),
+          paddingBottom: 18,
+        }}
         ItemSeparatorComponent={ChunkSeparator}
         renderItem={({ item }) => (
           <View className="mx-auto w-full max-w-[760px]">

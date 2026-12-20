@@ -46,7 +46,7 @@ export function IssueCandidatesSheet(props: {
       query={props.query}
       onQueryChange={props.onQueryChange}
     >
-      {({ paddingBottom }) => (
+      {({ paddingTop, paddingBottom }) => (
         <LegendList
           renderScrollComponent={NativeScrollView}
           data={props.candidates}
@@ -60,7 +60,7 @@ export function IssueCandidatesSheet(props: {
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop, paddingBottom }}
           ListHeaderComponent={
             props.notice ? (
               <View className="items-start gap-2 pb-3">

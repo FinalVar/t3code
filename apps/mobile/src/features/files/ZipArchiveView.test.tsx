@@ -128,6 +128,7 @@ vi.mock("../../components/ui/AppBar", () => {
   };
 });
 vi.mock("../../components/ui/useBarInset", () => ({
+  useBarInset: () => 0,
   useContentTopInset: () => 0,
   useContentBottomInset: () => 0,
 }));
