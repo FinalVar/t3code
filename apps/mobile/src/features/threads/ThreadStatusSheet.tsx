@@ -26,8 +26,6 @@ export interface ThreadStatusItem {
   /** What the row counts or names, muted at its end or, when long, under the label. */
   readonly value?: string | undefined;
   readonly detail?: string | undefined;
-  /** Work that waits on the user. */
-  readonly needsUser?: boolean;
   readonly accessibilityLabel?: string | undefined;
   /** Closes the panel, then opens the item. */
   readonly onOpen?: (() => void) | undefined;
@@ -54,9 +52,6 @@ function StatusItemRow(props: {
           </Text>
         ) : null}
       </View>
-      {item.needsUser ? (
-        <View className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-foreground" />
-      ) : null}
       {item.value ? (
         <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{item.value}</Text>
       ) : null}
@@ -113,9 +108,9 @@ function StatusItemRow(props: {
 
 /**
  * Fork: everything a thread has going on besides its messages, opened from its title on Android:
- * background work, agents, side chats, open browsers and devices, then context and quota. The page
- * itself keeps only what waits for an answer, so new kinds of status belong here, not above the
- * composer.
+ * work left running, agents, side chats, open browsers and devices, then context and quota. The page
+ * itself keeps only what waits for an answer or, like work the thread waits on, soon leaves by
+ * itself, so new kinds of lasting status belong here, not above the composer.
  */
 export function ThreadStatusSheet(props: {
   readonly environmentId: EnvironmentId;

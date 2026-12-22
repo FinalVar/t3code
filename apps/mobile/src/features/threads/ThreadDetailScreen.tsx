@@ -933,7 +933,12 @@ function ThreadDetailBody(
   };
   // The background line shows only while its toggle is on; the user's line always shows.
   const showBackground = props.onCloseBackground !== undefined;
-  const backgroundLine = showBackground ? workLine("background", background, true) : null;
+  const statusPanel = props.statusPanel;
+  // Fork: with the Status panel, work the thread waits on closes the feed, as it leaves by itself.
+  // Work that only keeps running, such as a server, would stay there, so the panel lists it.
+  const showsWaiting = statusPanel !== undefined && background?.waiting === true;
+  const backgroundLine =
+    showBackground || showsWaiting ? workLine("background", background, true) : null;
   const userActionLine = workLine("user-action", userAction, backgroundLine === null);
   const lifecycleLine = ((): ThreadStatusLineModel | null => {
     if (contentPresentationKind !== "ready" || !(lifecycleSnoozed || settled || woke)) return null;
@@ -976,10 +981,9 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusPanel = props.statusPanel;
-  const statusLines = statusPanel
-    ? []
-    : [userActionLine, lifecycleLine].filter((line) => line !== null);
+  const statusLines = [userActionLine, statusPanel ? backgroundLine : lifecycleLine].filter(
+    (line) => line !== null,
+  );
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -1114,22 +1118,22 @@ function ThreadDetailBody(
   const statusItems = (): ReadonlyArray<ThreadStatusItem> => {
     const lineItem = (
       line: ThreadStatusLineModel | null,
-      extra?: Pick<ThreadStatusItem, "detail" | "needsUser">,
+      detail?: string,
     ): ReadonlyArray<ThreadStatusItem> => {
       if (line === null) return [];
       const { action, ...item } = line;
-      return [{ ...item, ...extra, actions: action ? [action] : [] }];
+      return [{ ...item, detail, actions: action ? [action] : [] }];
     };
     return [
-      ...lineItem(workLine("user-action", userAction, background === null), { needsUser: true }),
       ...lineItem(lifecycleLine),
-      ...lineItem(workLine("background", background, true), {
-        detail: background
-          ? compactBackgroundWorkLabels(background.items, messages)
+      ...(background !== null && !showsWaiting
+        ? lineItem(
+            workLine("background", background, true),
+            compactBackgroundWorkLabels(background.items, messages)
               .map((item) => item.label)
-              .join(", ")
-          : undefined,
-      }),
+              .join(", "),
+          )
+        : []),
       ...(goalPresentation !== null
         ? [
             {

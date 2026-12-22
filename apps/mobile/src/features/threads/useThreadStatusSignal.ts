@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { splitPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
 import { EnvironmentId, type ServerConfig, ThreadId } from "@t3tools/contracts";
 
 import { useThreadDevicePreviewCount } from "../../state/device";
@@ -29,11 +30,9 @@ export function useThreadStatusSignal(input: {
     enabled: thread !== null && serverConfig?.settings.enableDeviceSupport === true,
   });
   if (thread === null) return null;
-  const tasks = thread.pendingBackgroundTasks;
-  if (input.sideChatNeedsUser || tasks.some((task) => task.needsUserAction === true)) {
-    return "needs-user";
-  }
-  return tasks.length > 0 || thread.goal !== null || browserTabs > 0 || devices > 0
-    ? "active"
-    : null;
+  if (input.sideChatNeedsUser) return "needs-user";
+  // The feed shows work the thread waits on, or that waits on the user; the panel has the rest.
+  const { background } = splitPendingBackgroundWork(thread.pendingBackgroundTasks);
+  const leftRunning = background !== null && !background.waiting;
+  return leftRunning || thread.goal !== null || browserTabs > 0 || devices > 0 ? "active" : null;
 }
