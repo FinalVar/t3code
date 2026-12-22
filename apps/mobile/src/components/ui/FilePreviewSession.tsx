@@ -33,8 +33,20 @@ import type {
 } from "./FilePreviewModal.types";
 
 interface FilePreviewSessionOptions {
-  /** Opens before every image resolves; the viewer takes later URLs as they arrive. */
+  /**
+   * The viewer takes each later URL as it arrives. Otherwise the other pages get theirs together,
+   * for a viewer that resets image gestures whenever its sources change.
+   */
   readonly progressiveGallery: boolean;
+  /** Where the viewer reads images from, for one that cannot retry or report a failed download. */
+  readonly imageFiles?: {
+    readonly cached: (item: FilePreviewItem) => Promise<string | null>;
+    readonly download: (
+      item: FilePreviewItem,
+      url: string,
+      signal: AbortSignal,
+    ) => Promise<string | null>;
+  };
   readonly Viewer: ComponentType<FilePreviewViewerProps>;
 }
 
@@ -124,7 +136,7 @@ function ResolvedFilePreview(
   const m = useMessages();
   const readMessages = useEffectEvent(() => m);
   const gt = useGT();
-  const { progressiveGallery, Viewer } = props;
+  const { progressiveGallery, imageFiles, Viewer } = props;
   // Freeze the group at opening; streaming messages and URL refreshes must not reopen the viewer.
   const [items] = useState(() => filePreviewGallery(props.source, []));
   const selectedKey = filePreviewKey(props.source);
@@ -143,11 +155,36 @@ function ResolvedFilePreview(
   useEffect(() => {
     const controller = new AbortController();
     const leases: (() => void)[] = [];
-    const settle = (index: number, uri: string | null) =>
-      setUris((current) => current.map((value, at) => (at === index ? uri : value)));
+    const siblings = items.filter((item, index) => index !== selectedIndex && !("uri" in item));
+    const held = new Map<number, string | null>();
+    const settle = (index: number, uri: string | null) => {
+      if (progressiveGallery || index === selectedIndex)
+        return setUris((current) => current.map((value, at) => (at === index ? uri : value)));
+      held.set(index, uri);
+      if (held.size === siblings.length)
+        setUris((current) => current.map((value, at) => (held.has(at) ? held.get(at) : value)));
+    };
     items.forEach((item, index) => {
       if ("uri" in item) return;
-      void resolvePreviewUri(item, controller.signal).then(
+      const resolve = async (): Promise<ResolvedPreviewUri | null> => {
+        if (imageFiles === undefined || item.kind !== "image")
+          return resolvePreviewUri(item, controller.signal);
+        const cached = await imageFiles.cached(item);
+        if (cached !== null) return { uri: cached };
+        const remote = await resolvePreviewUri(item, controller.signal);
+        // Pages nobody opened yet are not worth a download.
+        if (remote === null || index !== selectedIndex) return remote;
+        const uri = await imageFiles.download(item, remote.uri, controller.signal);
+        if (uri !== null) return { ...remote, uri };
+        remote.dispose?.();
+        throw new PreviewResolutionError({
+          cause: new Error("The image did not download."),
+          fallbackMessage: readMessages()(
+            msg("The file could not be opened. Check the connection and try again."),
+          ),
+        });
+      };
+      void resolve().then(
         (resolved) => {
           if (controller.signal.aborted) return resolved?.dispose?.();
           if (resolved?.dispose) leases.push(resolved.dispose);
@@ -172,11 +209,9 @@ function ResolvedFilePreview(
       controller.abort();
       for (const dispose of leases) dispose();
     };
-  }, [items, selectedIndex]);
+  }, [items, selectedIndex, imageFiles, progressiveGallery]);
   const selected = { ...items[selectedIndex]!, name: filePreviewName(items[selectedIndex]!) };
   if (selected.kind === "image") {
-    // A viewer that resets image gestures when its sources change waits for every image.
-    if (!progressiveGallery && uris.some((uri) => uri === undefined)) return null;
     const images = items.map((item, index) => {
       const uri = uris[index];
       return {
@@ -290,6 +325,7 @@ export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSes
       source={source}
       onRequestClose={props.onRequestClose}
       progressiveGallery={props.progressiveGallery}
+      imageFiles={props.imageFiles}
       Viewer={props.Viewer}
       onAttachFile={props.onAttachFile}
       onPresent={onPresent}

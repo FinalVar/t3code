@@ -96,11 +96,15 @@ vi.mock("../../components/ui/NativePresentation", () => ({
   },
 }));
 vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
-vi.mock("../../state/assets", () => ({ useImageAssetUrlState: vi.fn() }));
+vi.mock("../../state/assets", () => ({
+  useImageAssetUrlState: vi.fn(),
+  useAssetImageReload: () => ({ generation: 0, reauthorize: () => {} }),
+}));
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
+import { IMAGE_RETRY_DELAYS_MS } from "../../lib/useImageLoadRetry";
 import { useImageAssetUrlState } from "../../state/assets";
 import {
   MarkdownImageAvailableWidthContext,
@@ -144,30 +148,50 @@ it("keeps the frame size when the same image reports a different decoded width",
   }
 });
 
-it("retries a failed image once its URI comes back through null", async () => {
+it("retries a failed image by itself, then on a tap or once its URI comes back", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
   const container = document.createElement("div");
   const root = createRoot(container);
+  const reload = { generation: 0, reauthorize: vi.fn() };
   const view = (uri: string | null) => (
     <ThreadMarkdownImageView
       uri={uri}
       sourceKey="attachment:a"
       unavailable={false}
       alt={null}
+      reload={reload}
       onPressPreview={() => {}}
     />
   );
+  const failEveryAttempt = async () => {
+    for (const delay of IMAGE_RETRY_DELAYS_MS) {
+      await act(async () => harness.failImage());
+      expect(container.textContent).not.toContain("Image unavailable");
+      await act(async () => vi.advanceTimersByTime(delay));
+    }
+    await act(async () => harness.failImage());
+  };
   try {
     await act(async () => root.render(view("https://example.test/a.png")));
-    await act(async () => harness.failImage());
+    await failEveryAttempt();
     expect(container.textContent).toContain("Image unavailable");
+    expect(reload.reauthorize).toHaveBeenCalledOnce();
 
+    await act(async () => harness.pressable.onPress?.({ nativeEvent: {} }));
+    expect(container.textContent).not.toContain("Image unavailable");
+    expect(container.querySelector("img")).not.toBeNull();
+    expect(reload.reauthorize).toHaveBeenCalledTimes(2);
+
+    await failEveryAttempt();
+    expect(container.textContent).toContain("Image unavailable");
     await act(async () => root.render(view(null)));
     await act(async () => root.render(view("https://example.test/a.png")));
     expect(container.textContent).not.toContain("Image unavailable");
     expect(container.querySelector("img")).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
+    vi.useRealTimers();
   }
 });
 

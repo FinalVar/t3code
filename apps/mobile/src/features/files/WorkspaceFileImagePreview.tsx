@@ -10,14 +10,18 @@ import { PresentationSource } from "../../components/ui/NativePresentation";
 import { useMediaActions } from "../../state/mediaActions";
 import { type MediaActionsSource } from "../../lib/mediaActionsSource";
 import { MediaActionsMenu } from "../../components/MediaActionsMenu";
+import { useImageLoadRetry } from "../../lib/useImageLoadRetry";
 
 function ResolvedWorkspaceFileImagePreview(props: {
   readonly accessibilityLabel: string;
   readonly uri: string;
   readonly actionsSource?: MediaActionsSource;
+  readonly onRetry?: () => void;
 }) {
   const gt = useGT();
   const barOverlap = useBarOverlap();
+  const load = useImageLoadRetry(props.uri);
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const sourceIdentifier = useId();
@@ -33,7 +37,7 @@ function ResolvedWorkspaceFileImagePreview(props: {
           accessibilityHint={
             mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
           }
-          disabled={loadError !== null}
+          disabled={!loaded}
           className="flex-1 p-4 active:bg-subtle-strong"
           onPress={() =>
             setPreview({
@@ -47,26 +51,40 @@ function ResolvedWorkspaceFileImagePreview(props: {
         >
           <PresentationSource identifier={sourceIdentifier} style={{ flex: 1 }}>
             <Image
+              key={load.attempt}
               accessible={false}
               source={imageSource}
               className="h-full w-full"
               resizeMode="contain"
-              onLoadStart={() => setLoadError(null)}
+              onLoad={() => {
+                load.onLoad();
+                setLoaded(true);
+              }}
               onError={(event) => {
                 setLoadError(event.nativeEvent.error || gt`The image could not be rendered.`);
+                load.onError();
               }}
             />
           </PresentationSource>
         </Pressable>
       </MediaActionsMenu>
-      {loadError !== null ? (
-        <View
-          pointerEvents="none"
-          className="absolute inset-0 items-center justify-center bg-card px-6"
-        >
-          <EmptyState title={gt`Image unavailable`} detail={loadError} />
+      {load.failed ? (
+        <View className="absolute inset-0 items-center justify-center bg-card px-6">
+          <EmptyState
+            title={gt`Image unavailable`}
+            detail={loadError ?? gt`The image could not be rendered.`}
+            actionLabel={gt`Try again`}
+            onAction={() => {
+              load.retry();
+              props.onRetry?.();
+            }}
+          />
         </View>
-      ) : null}
+      ) : loaded ? null : (
+        <View pointerEvents="none" className="absolute inset-0">
+          <FilePreviewLoading message={gt`Preparing image preview...`} background="card" />
+        </View>
+      )}
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
     </View>
   );
@@ -76,6 +94,8 @@ export function WorkspaceFileImagePreview(props: {
   readonly accessibilityLabel: string;
   readonly uri: string | null;
   readonly actionsSource?: MediaActionsSource;
+  /** Signs the file's URL again, for one that expired. */
+  readonly onRetry?: () => void;
 }) {
   const gt = useGT();
   if (props.uri === null) {
@@ -87,6 +107,7 @@ export function WorkspaceFileImagePreview(props: {
       accessibilityLabel={props.accessibilityLabel}
       uri={props.uri}
       actionsSource={props.actionsSource}
+      onRetry={props.onRetry}
     />
   );
 }

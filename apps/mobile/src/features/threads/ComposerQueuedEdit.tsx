@@ -10,7 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { useHasLiquidGlass } from "../../components/ui/LiquidGlass";
-import { useAssetUrl } from "../../state/assets";
+import { useImageAssetUrl } from "../../state/assets";
 import { assetImageSource } from "../../lib/assetImageSource";
 
 export function ComposerQueuedEditBanner(props: {
@@ -98,7 +98,7 @@ function QueuedEditAttachmentChip(props: {
     mimeType: attachment.mimeType,
     disposition: "inline",
   } as const;
-  const url = useAssetUrl(props.environmentId, isImage ? resource : null);
+  const url = useImageAssetUrl(props.environmentId, isImage ? resource : null);
 
   return (
     <View

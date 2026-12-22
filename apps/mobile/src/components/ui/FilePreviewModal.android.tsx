@@ -8,6 +8,7 @@ import ImageViewing from "react-native-image-viewing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { openAttachmentInViewer } from "../../lib/attachmentDownload";
+import { cachedPreviewImage, downloadPreviewImage } from "../../lib/previewImageFile";
 import { nativeSvgPreviewUri } from "../../lib/svgDataUrl";
 import { useRefreshAssetUrl } from "../../state/assets";
 import { useMediaActions } from "../../state/mediaActions";
@@ -195,11 +196,32 @@ function ImagePreviewPageHeader(header: { readonly imageIndex: number }) {
   );
 }
 
+// Stands in for an image that cannot be resolved: the viewer spins forever on a page without one.
+const BLANK_IMAGE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+// The gallery is on screen before its images resolve, so a page that failed keeps its place.
+function ImagePreviewFooter(footer: { readonly imageIndex: number }) {
+  const props = useContext(ImagePreviewContext)!;
+  const gt = useGT();
+  const insets = useSafeAreaInsets();
+  if (props.source.images[footer.imageIndex]?.failed !== true) return null;
+  return (
+    <View className="bg-black/70 px-6 pt-4" style={{ paddingBottom: insets.bottom + 16 }}>
+      <Text className="text-center text-sm text-white">{gt`Image unavailable`}</Text>
+    </View>
+  );
+}
+
 // Images still resolving show the viewer's loading page, and remount by key once their URL arrives.
 function imageViewingProps(source: FilePreviewImages) {
   return {
-    images: source.images.map(({ uri }) => (uri ? { uri: nativeSvgPreviewUri(uri) } : {})),
-    keyExtractor: (_: unknown, index: number) => source.images[index]?.uri ?? `pending:${index}`,
+    images: source.images.map(({ uri, failed }) =>
+      uri ? { uri: nativeSvgPreviewUri(uri) } : failed ? { uri: BLANK_IMAGE } : {},
+    ),
+    keyExtractor: (_: unknown, index: number) =>
+      source.images[index]?.uri ??
+      (source.images[index]?.failed ? `failed:${index}` : `pending:${index}`),
     // Stays fixed: react-native-image-viewing remounts the Modal and replays its fade when it changes.
     imageIndex: source.selectedIndex,
   };
@@ -216,6 +238,7 @@ function ImagePreview(props: ImagePreviewProps) {
         swipeToCloseEnabled={false}
         doubleTapToZoomEnabled
         HeaderComponent={ImagePreviewHeader}
+        FooterComponent={ImagePreviewFooter}
       />
     </ImagePreviewContext>
   );
@@ -225,20 +248,17 @@ function AndroidFilePreview(props: FilePreviewViewerProps) {
   const { source } = props;
   if (source.kind === "pdf") return <PdfDocumentPreview {...props} source={source} />;
   if (source.kind !== "image") return <DocumentPreview {...props} source={source} />;
-  const selected = source.images[source.selectedIndex]!;
-  const images = source.images.filter((image) => !image.failed);
-  const gallery = { ...source, images, selectedIndex: images.indexOf(selected) };
-  if (selected.actionsSource)
+  if (source.images[source.selectedIndex]!.actionsSource)
     return (
       <ImagePreview
-        source={gallery}
+        source={source}
         onRequestClose={props.onRequestClose}
         onAttachFile={props.onAttachFile}
       />
     );
   return (
     <ImageViewing
-      {...imageViewingProps(gallery)}
+      {...imageViewingProps(source)}
       visible
       onRequestClose={props.onRequestClose}
       swipeToCloseEnabled={false}
@@ -247,7 +267,16 @@ function AndroidFilePreview(props: FilePreviewViewerProps) {
   );
 }
 
+const IMAGE_FILES = { cached: cachedPreviewImage, download: downloadPreviewImage };
+
 /** Shows images, PDFs and documents full screen. */
 export function FilePreviewModal(props: FilePreviewModalProps) {
-  return <FilePreviewSession {...props} progressiveGallery={false} Viewer={AndroidFilePreview} />;
+  return (
+    <FilePreviewSession
+      {...props}
+      progressiveGallery={false}
+      imageFiles={IMAGE_FILES}
+      Viewer={AndroidFilePreview}
+    />
+  );
 }

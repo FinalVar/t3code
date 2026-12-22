@@ -321,6 +321,7 @@ function FileContent(props: {
         accessibilityLabel={basename(props.relativePath)}
         uri={props.previewUri}
         actionsSource={props.mediaSource}
+        onRetry={props.onRetryPreview}
       />
     );
   }
@@ -429,6 +430,26 @@ function useThreadFilesWorkspace(params: {
     selectedThread,
     threadId,
   };
+}
+
+/** Over a remote link this can take a while, so it can be left like the screen it opens. */
+function FilesLoading(props: { readonly message: string; readonly onBack: () => void }) {
+  const gt = useGT();
+  return (
+    <FloatingScreen
+      surface="sheet"
+      header={
+        <AppBar
+          title={gt({ context: "screen title, workspace files" })`Files`}
+          onBack={props.onBack}
+          onBackToList={props.onBack}
+          hideBottomBorder
+        />
+      }
+    >
+      <LoadingScreen message={props.message} messagePlacement="above-spinner" />
+    </FloatingScreen>
+  );
 }
 
 function FilesUnavailable({
@@ -1122,16 +1143,18 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     handleReturnToThread();
   };
 
-  if (environmentId === null || (threadId !== null && selectedThread === null)) {
-    return withInspector(
-      <LoadingScreen message={gt`Opening file...`} messagePlacement="above-spinner" />,
-    );
+  // An environment that is offline or gone never lists the thread, so it says so below instead.
+  if (
+    environmentId === null ||
+    (threadId !== null && selectedThread === null && (canReadFiles || fileAccess.isPending))
+  ) {
+    return withInspector(<FilesLoading message={gt`Opening file...`} onBack={handleBack} />);
   }
 
   if (!canReadFiles) {
     if (fileAccess.isPending) {
       return withInspector(
-        <LoadingScreen message={gt`Checking file access...`} messagePlacement="above-spinner" />,
+        <FilesLoading message={gt`Checking file access...`} onBack={handleBack} />,
       );
     }
     return withInspector(
@@ -1156,9 +1179,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   }
 
   if (metadataPending) {
-    return withInspector(
-      <LoadingScreen message={gt`Opening file...`} messagePlacement="above-spinner" />,
-    );
+    return withInspector(<FilesLoading message={gt`Opening file...`} onBack={handleBack} />);
   }
   if (directoryPath !== null) {
     return withInspector(

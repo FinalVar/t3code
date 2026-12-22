@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -18,11 +18,12 @@ import { MediaActionsMenu } from "../../components/MediaActionsMenu";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { useMediaActions } from "../../state/mediaActions";
 import type { MediaActionsSource } from "../../lib/mediaActionsSource";
-import { useImageAssetUrlState } from "../../state/assets";
+import { useAssetImageReload, useImageAssetUrlState } from "../../state/assets";
 import { WorkspaceMutationIdContext } from "./workspaceMutationIdContext";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { assetImageCacheKey } from "../../lib/assetImageSource";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
+import { type ImageReload, useImageLoadRetry } from "../../lib/useImageLoadRetry";
 import {
   decodeDataUriComponent,
   INLINE_SVG_DATA_URL,
@@ -105,6 +106,7 @@ export function ThreadMarkdownImageView(props: {
   readonly knownSize?: { readonly width: number; readonly height: number } | undefined;
   readonly format?: "svg";
   readonly actionsSource?: MediaActionsSource;
+  readonly reload?: ImageReload;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -117,17 +119,17 @@ export function ThreadMarkdownImageView(props: {
     measuredWidth > 0 && contextWidth > 0
       ? Math.min(contextWidth, measuredWidth)
       : contextWidth || measuredWidth;
-  const svg = useAtomValue(
-    props.format === "svg" && props.uri !== null ? svgDocumentAtom(props.uri) : noSvgDocumentAtom,
-  );
+  const svgAtom =
+    props.format === "svg" && props.uri !== null ? svgDocumentAtom(props.uri) : noSvgDocumentAtom;
+  const svg = useAtomValue(svgAtom);
+  const refreshSvg = useAtomRefresh(svgAtom);
   const svgDocument = AsyncResult.isSuccess(svg) ? svg.value : null;
   // Keyed by source so a new source drops the previous image's decoded dimensions.
   const [decoded, setDecoded] = useState<{ sourceKey: string; size: ImageSize } | null>(null);
   const decodedSize =
     svgDocument?.size ?? (decoded?.sourceKey === props.sourceKey ? decoded.size : null);
   // A failure belongs to one URI; any URI change, including through null, retries.
-  const [failure, setFailure] = useState({ uri: props.uri, failed: false });
-  if (failure.uri !== props.uri) setFailure({ uri: props.uri, failed: false });
+  const load = useImageLoadRetry(props.uri, props.reload);
 
   const sourceSize = decodedSize ?? props.knownSize ?? null;
   const displaySize: MarkdownImageDisplaySize | null =
@@ -138,10 +140,10 @@ export function ThreadMarkdownImageView(props: {
           sourceHeight: sourceSize.height,
           availableWidth,
         });
-  const failed =
-    props.unavailable ||
-    (props.uri !== null && failure.uri === props.uri && failure.failed) ||
-    AsyncResult.isFailure(svg);
+  const loadFailed =
+    props.uri !== null && (load.failed || (AsyncResult.isFailure(svg) && !svg.waiting));
+  const failed = props.unavailable || loadFailed;
+  const canRetry = loadFailed || (props.unavailable && props.reload !== undefined);
   const placeholderWidth: ViewStyle["width"] =
     availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
   const frameStyle: ViewStyle = displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 };
@@ -159,15 +161,30 @@ export function ThreadMarkdownImageView(props: {
             accessibilityHint={
               mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
             }
-            className="items-center justify-center rounded-[10px] bg-md-code-bg"
+            className="items-center justify-center gap-1 rounded-[10px] bg-md-code-bg"
             style={frameStyle}
+            onPress={
+              failed && canRetry
+                ? () => {
+                    refreshSvg();
+                    load.retry();
+                  }
+                : undefined
+            }
           >
             {failed ? (
-              <Text className="px-3 text-center text-xs text-foreground-muted">
-                {props.unavailableDetail
-                  ? gt`Image unavailable. ${{ detail: props.unavailableDetail }}`
-                  : gt`Image unavailable`}
-              </Text>
+              <>
+                <Text className="px-3 text-center text-xs text-foreground-muted">
+                  {props.unavailableDetail
+                    ? gt`Image unavailable. ${{ detail: props.unavailableDetail }}`
+                    : gt`Image unavailable`}
+                </Text>
+                {canRetry ? (
+                  <Text className="px-3 text-center text-xs text-primary-text">
+                    <T>Try again</T>
+                  </Text>
+                ) : null}
+              </>
             ) : (
               <AppActivityIndicator />
             )}
@@ -202,9 +219,11 @@ export function ThreadMarkdownImageView(props: {
                   <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
                 ) : (
                   <ThreadMarkdownImageRequest
+                    key={load.attempt}
                     uri={props.uri}
                     cacheKey={props.cacheKey}
-                    onLoad={(size) =>
+                    onLoad={(size) => {
+                      load.onLoad();
                       // Only the first decode counts: later loads report the bitmap
                       // downsampled for the current frame (969 vs 970 wide), so keeping
                       // them resizes the frame, which reloads the image, and so on.
@@ -212,9 +231,9 @@ export function ThreadMarkdownImageView(props: {
                         current?.sourceKey === props.sourceKey
                           ? current
                           : { sourceKey: props.sourceKey, size },
-                      )
-                    }
-                    onError={() => setFailure({ uri: props.uri, failed: true })}
+                      );
+                    }}
+                    onError={load.onError}
                   />
                 )}
               </ZoomableImagePressable>
@@ -315,6 +334,7 @@ export function ThreadMarkdownImage(props: {
     props.resource,
     props.resource._tag === "media-file" ? workspaceMutationId : undefined,
   );
+  const reload = useAssetImageReload(props.environmentId, props.resource);
   const resourceKey =
     props.resource._tag === "attachment"
       ? `attachment:${props.resource.attachmentId}`
@@ -359,6 +379,7 @@ export function ThreadMarkdownImage(props: {
       }
       alt={props.alt}
       actionsSource={props.actionsSource}
+      reload={reload}
       onPressPreview={(source) => {
         const { uri: _uri, ...rest } = source as FilePreviewSource & { uri?: string };
         props.onPressPreview(

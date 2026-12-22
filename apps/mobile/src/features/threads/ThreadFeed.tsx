@@ -188,6 +188,7 @@ import { useResolveClassNames } from "uniwind";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { useFilePreviewGallery, FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { assetImageSource } from "../../lib/assetImageSource";
+import { useImageLoadRetry } from "../../lib/useImageLoadRetry";
 import {
   filePreviewSourceIdentifier,
   remoteAttachmentImageSource,
@@ -342,7 +343,7 @@ import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
-import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
+import { assetEnvironment, useAssetImageReload, useImageAssetUrl } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import {
   environmentSession,
@@ -665,7 +666,11 @@ function MessageImage(props: {
   readonly onPress: () => void;
   readonly onLoad?: (size: { readonly width: number; readonly height: number }) => void;
   readonly onError?: () => void;
+  /** Loads the image again; set once it has failed for good. */
+  readonly onRetry?: (() => void) | undefined;
+  readonly attempt?: number;
 }) {
+  const gt = useGT();
   const imageStyle = useResolveClassNames(props.className);
   const [loadedSize, setSize] = useState<{ width: number; height: number } | null>(null);
   // Until it loads, assume a handed-off image is a photo larger than the bubble's caps.
@@ -684,8 +689,8 @@ function MessageImage(props: {
   return (
     <ZoomableImagePressable
       accessibilityRole="imagebutton"
-      accessibilityLabel={props.accessibilityLabel}
-      onPress={props.onPress}
+      accessibilityLabel={props.onRetry ? gt`Try again` : props.accessibilityLabel}
+      onPress={props.onRetry ?? props.onPress}
       style={[
         imageStyle,
         { overflow: "hidden" },
@@ -700,6 +705,7 @@ function MessageImage(props: {
       ]}
     >
       <ExpoImage
+        key={props.attempt}
         source={props.source}
         cachePolicy="memory-disk"
         style={{ width: "100%", height: "100%" }}
@@ -712,6 +718,16 @@ function MessageImage(props: {
         }}
         onError={props.onError}
       />
+      {props.onRetry ? (
+        <View
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          className="items-center justify-center gap-1 bg-subtle px-2"
+        >
+          <Text className="text-center text-xs text-foreground-muted">{gt`Image unavailable`}</Text>
+          <Text className="text-center text-xs text-primary-text">{gt`Try again`}</Text>
+        </View>
+      ) : null}
     </ZoomableImagePressable>
   );
 }
@@ -733,9 +749,8 @@ function MessageAttachmentImage(props: {
   const previewSource = remoteAttachmentImageSource(props.environmentId, props.attachmentId, props);
   const { resource } = previewSource;
   const sourceIdentifier = filePreviewSourceIdentifier(previewSource);
-  const uri = useAssetUrl(props.environmentId, resource);
-  const refreshAssetUrl = useRefreshAssetUrl(props.environmentId, resource);
-  const retriedImage = useRef(false);
+  const uri = useImageAssetUrl(props.environmentId, resource);
+  const load = useImageLoadRetry(uri, useAssetImageReload(props.environmentId, resource));
   const { handoff } = props;
   const source =
     uri !== null
@@ -772,16 +787,14 @@ function MessageAttachmentImage(props: {
         accessibilityLabel={gt`Open ${{ name: props.name }}`}
         {...handoffProps(handoff)}
         onPress={() => props.onPressPreview(withGallery({ ...previewSource, sourceIdentifier }))}
+        attempt={load.attempt}
+        onRetry={load.failed ? load.retry : undefined}
         onLoad={(size) => {
-          retriedImage.current = false;
+          load.onLoad();
           if (handoff)
             props.onImageLoad?.({ uri: handoff.uri, aspectRatio: size.width / size.height });
         }}
-        onError={() => {
-          if (retriedImage.current) return;
-          retriedImage.current = true;
-          void refreshAssetUrl();
-        }}
+        onError={load.onError}
       />
     </PresentationSource>
   );

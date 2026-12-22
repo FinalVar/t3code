@@ -18,6 +18,10 @@ const harness = vi.hoisted(() => ({
   alert: vi.fn(),
   share: vi.fn<typeof downloadAndShareAttachment>(),
   download: vi.fn<typeof downloadAttachmentForPreview>(),
+  cachedImage: vi.fn<(item: unknown) => Promise<string | null>>(async () => null),
+  downloadImage: vi.fn<(item: unknown, url: string) => Promise<string | null>>(
+    async (_item, url) => url,
+  ),
   previews: [] as unknown[],
   mounts: 0,
   presentationFinished: false,
@@ -27,6 +31,10 @@ vi.mock("../../state/assets", () => ({
   refreshAssetUrl: harness.refreshAssetUrl,
   useRefreshAssetUrl: (environmentId: string, resource: { url: string }) => () =>
     harness.refreshAssetUrl(environmentId, resource),
+}));
+vi.mock("../../lib/previewImageFile", () => ({
+  cachedPreviewImage: harness.cachedImage,
+  downloadPreviewImage: harness.downloadImage,
 }));
 vi.mock("../../lib/localAttachmentPreview", () => ({ loadLocalAttachmentPreview: vi.fn() }));
 vi.mock("../../lib/attachmentDownload", () => ({
@@ -192,18 +200,15 @@ it.each([true, false])(
       progressiveGallery,
     );
 
-    if (progressiveGallery) {
-      expect(harness.previews.at(-1)).toMatchObject({
-        kind: "image",
-        selectedIndex: 1,
-        images: [
-          expect.not.objectContaining({ uri: expect.anything() }),
-          { uri: "https://signed.test/a.png" },
-        ],
-      });
-    } else {
-      expect(harness.previews).toEqual([]);
-    }
+    // The tapped image shows at once; the slow one keeps its page.
+    expect(harness.previews.at(-1)).toMatchObject({
+      kind: "image",
+      selectedIndex: 1,
+      images: [
+        expect.not.objectContaining({ uri: expect.anything() }),
+        { uri: "https://signed.test/a.png" },
+      ],
+    });
     await act(async () => slow.resolve("https://signed.test/slow.png"));
     expect(harness.previews.at(-1)).toMatchObject({
       selectedIndex: 1,
@@ -213,17 +218,9 @@ it.each([true, false])(
   },
 );
 
-it.each([
-  // The progressive viewer already gave the missing image a page; a viewer that waits opens without it.
-  [
-    true,
-    1,
-    [{ failed: true }, { uri: "https://signed.test/a.png" }, { uri: "https://signed.test/c.png" }],
-  ],
-  [false, 0, [{ uri: "https://signed.test/a.png" }, { uri: "https://signed.test/c.png" }]],
-])(
-  "opens the gallery when a sibling cannot be resolved (progressive: %s)",
-  async (progressiveGallery, selectedIndex, images) => {
+it.each([true, false])(
+  "keeps a page for a sibling that cannot be resolved (progressive: %s)",
+  async (progressiveGallery) => {
     harness.refreshAssetUrl.mockImplementation(async (_environmentId, resource) => {
       if (resource.url.endsWith("missing.png")) throw new Error("not found");
       return `https://signed.test/${resource.url.split("/").pop()}`;
@@ -237,13 +234,33 @@ it.each([
 
     expect(preview.onRequestClose).not.toHaveBeenCalled();
     expect(harness.alert).not.toHaveBeenCalled();
-    expect(harness.previews.at(-1)).toEqual({
+    expect(harness.previews.at(-1)).toMatchObject({
       kind: "image",
-      selectedIndex,
-      images: images.map((page) => expect.objectContaining(page)),
+      selectedIndex: 1,
+      images: [
+        progressiveGallery ? { failed: true } : { uri: expect.stringMatching(/^data:image/) },
+        { uri: "https://signed.test/a.png" },
+        { uri: "https://signed.test/c.png" },
+      ],
     });
   },
 );
+
+it("shows the copy the chat already loaded without asking the host for the image", async () => {
+  harness.refreshAssetUrl.mockClear();
+  harness.cachedImage.mockResolvedValueOnce("file:///cache/a.png");
+  await using _preview = await openGallery(image("https://github.com/a.png"), [], false);
+  expect(harness.previews.at(-1)).toMatchObject({ images: [{ uri: "file:///cache/a.png" }] });
+  expect(harness.refreshAssetUrl).not.toHaveBeenCalled();
+});
+
+it("reports an image that never downloads instead of leaving a black page", async () => {
+  harness.refreshAssetUrl.mockImplementation(async () => "https://signed.test/a.png");
+  harness.downloadImage.mockResolvedValueOnce(null);
+  await using preview = await openGallery(image("https://github.com/a.png"), [], false);
+  expect(preview.onRequestClose).toHaveBeenCalledOnce();
+  expect(harness.alert).toHaveBeenCalledOnce();
+});
 
 it("closes the preview when the selected image cannot be resolved", async () => {
   harness.refreshAssetUrl.mockImplementation(async (_environmentId, resource) => {

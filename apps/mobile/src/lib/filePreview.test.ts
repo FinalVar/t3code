@@ -165,6 +165,8 @@ vi.mock("../state/assets", () => ({
   },
   useAssetUrlState: () => ({ _tag: "Success", url: "https://example.com/clip.mp4" }),
   useImageAssetUrlState: () => ({ _tag: "Success", url: "https://example.com/clip.mp4" }),
+  useImageAssetUrl: () => "https://example.com/clip.mp4",
+  useAssetImageReload: () => ({ generation: 0, reauthorize: () => undefined }),
   assetEnvironment: {},
 }));
 vi.mock("../features/threads/ThreadMarkdownVideo", async (importOriginal) => {

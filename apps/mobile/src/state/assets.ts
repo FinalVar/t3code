@@ -23,6 +23,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
+import type { ImageReload } from "../lib/useImageLoadRetry";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentProjectCloneListAtom } from "./projectClones";
@@ -128,6 +129,15 @@ export function useAssetUrl(
   return state._tag === "Success" ? state.url : null;
 }
 
+/** {@link useAssetUrl} for an image shown in place; see {@link useImageAssetUrlState}. */
+export function useImageAssetUrl(
+  environmentId: EnvironmentId | null,
+  resource: AssetResource | null,
+): string | null {
+  const state = useImageAssetUrlState(environmentId, resource);
+  return state._tag === "Success" ? state.url : null;
+}
+
 /** Explicit playback and sharing must reauthorize files that may have been replaced on disk. */
 export function useRefreshAssetUrl(
   environmentId: EnvironmentId | null,
@@ -156,6 +166,31 @@ export function useRefreshAssetUrlSuccess(
     );
     return state._tag === "Success" ? state : null;
   };
+}
+
+/** What a failed image needs to load again: the session it failed under, and a newly signed URL. */
+export function useAssetImageReload(
+  environmentId: EnvironmentId | null,
+  resource: AssetResource | null,
+): ImageReload {
+  const refresh = useRefreshAssetUrl(environmentId, resource);
+  const generation = useAtomValue(
+    environmentId === null
+      ? noSessionGeneration
+      : environmentCatalog.sessionGenerationAtom(environmentId),
+  );
+  return { generation, reauthorize: () => void refresh() };
+}
+
+/** The revision of the file whose URL is already signed, without asking the host again. */
+export function signedAssetFileRevision(
+  environmentId: EnvironmentId,
+  resource: AssetResource,
+): string | undefined {
+  const result = appAtomRegistry.get(
+    assetEnvironment.createUrl({ environmentId, input: { resource } }),
+  );
+  return result._tag === "Success" ? result.value.fileRevision : undefined;
 }
 
 /**
