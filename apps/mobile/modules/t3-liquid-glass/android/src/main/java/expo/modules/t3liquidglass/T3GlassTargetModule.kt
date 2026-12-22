@@ -7,6 +7,7 @@ import android.graphics.RenderNode
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.FrameLayout
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
@@ -28,6 +29,22 @@ class T3GlassTargetModule : Module() {
 internal class GlassTargetLayout(context: Context) : FrameLayout(context) {
   val renderNode: RenderNode? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) RenderNode("T3GlassTarget") else null
+
+  private var drawsOnce = false
+
+  /**
+   * A WebView draws itself on the render thread each time its display list is replayed, and every
+   * glass pane replays the node: drawn more than once a frame it crashed that thread or locked it
+   * up for good. In a layer the content is drawn once, and the page and the glass share the result.
+   * The layer cannot sit on the WebView: scrolled into view by a parent, it stays blank.
+   */
+  override fun onDescendantInvalidated(child: View, target: View) {
+    if (!drawsOnce && target is WebView && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      drawsOnce = true
+      renderNode?.setUseCompositingLayer(true, null)
+    }
+    super.onDescendantInvalidated(child, target)
+  }
 
   override fun dispatchDraw(canvas: Canvas) {
     val node = renderNode
