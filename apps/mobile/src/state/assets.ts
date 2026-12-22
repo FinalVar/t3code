@@ -13,7 +13,7 @@ import {
 } from "@t3tools/client-runtime/state/assets";
 import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { msg, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -29,6 +29,11 @@ import { appAtomRegistry } from "./atom-registry";
 import { environmentProjectCloneListAtom } from "./projectClones";
 import { environmentSession, usePreparedConnection } from "./session";
 import { useEnvironmentPresentation } from "./presentation";
+import {
+  rememberAssetUrl,
+  rememberedAssetUrlAtom,
+  rememberedFileRevision,
+} from "./rememberedAssetUrls";
 import { useEnvironmentQuery } from "./query";
 import { useAtomQueryRunner } from "./use-atom-query-runner";
 
@@ -58,7 +63,8 @@ export function useAssetUrlState(
 
 /**
  * {@link useAssetUrlState} for an image shown in place: once resolved, the URL stays through a
- * dropped connection, so the loaded image stays on screen until the host refuses it.
+ * dropped connection, so the loaded image stays on screen until the host refuses it. An image
+ * already on this device shows before the environment connects.
  */
 export function useImageAssetUrlState(
   environmentId: EnvironmentId | null,
@@ -68,14 +74,26 @@ export function useImageAssetUrlState(
   const state = useDerivedAssetUrlState(environmentId, resource, revision, false);
   const key = JSON.stringify([environmentId, resource]);
   const [shown, setShown] = useState<ShownAssetUrl | null>(null);
-  const next = retainShownAssetUrl(
-    shown,
-    key,
-    state,
-    state._tag === "Failure" && state.reason !== "disconnected",
-  );
+  const refused = state._tag === "Failure" && state.reason !== "disconnected";
+  const next = retainShownAssetUrl(shown, key, state, refused);
   if (next !== shown) setShown(next);
-  return state._tag === "Success" ? state : (next?.state ?? state);
+  const known = state._tag === "Success" ? state : (next?.state ?? null);
+  const remembered = useAtomValue(
+    known !== null || refused || environmentId === null || resource === null
+      ? noRememberedAssetUrl
+      : rememberedAssetUrlAtom(environmentId, resource),
+  );
+  const remember = useEffectEvent(() => {
+    if (state._tag === "Success" && environmentId !== null && resource !== null)
+      rememberAssetUrl(environmentId, resource, state);
+  });
+  const signedUrl = state._tag === "Success" ? state.url : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stores each signed URL on the device for the next time the image opens offline
+  useEffect(() => {
+    if (signedUrl !== null) remember();
+  }, [signedUrl]);
+  if (known !== null) return known;
+  return (AsyncResult.isSuccess(remembered) ? remembered.value : null) ?? state;
 }
 
 function useDerivedAssetUrlState(
@@ -182,7 +200,7 @@ export function useAssetImageReload(
   return { generation, reauthorize: () => void refresh() };
 }
 
-/** The revision of the file whose URL is already signed, without asking the host again. */
+/** The revision of the file whose URL was last signed, without asking the host again. */
 export function signedAssetFileRevision(
   environmentId: EnvironmentId,
   resource: AssetResource,
@@ -190,7 +208,9 @@ export function signedAssetFileRevision(
   const result = appAtomRegistry.get(
     assetEnvironment.createUrl({ environmentId, input: { resource } }),
   );
-  return result._tag === "Success" ? result.value.fileRevision : undefined;
+  return result._tag === "Success"
+    ? result.value.fileRevision
+    : rememberedFileRevision(environmentId, resource);
 }
 
 /**
@@ -278,6 +298,9 @@ const noFreshAssetUrl = Atom.make(
   AsyncResult.initial<AuthorizedAssetUrl, AssetUrlUnavailableError>(),
 ).pipe(Atom.withLabel("fresh-asset-url:none"));
 const noSessionGeneration = Atom.make(0);
+const noRememberedAssetUrl = Atom.make(AsyncResult.success(null)).pipe(
+  Atom.withLabel("remembered-asset-url:none"),
+);
 
 /**
  * A signed URL minted when the reader mounts, not a cached one: cached links can

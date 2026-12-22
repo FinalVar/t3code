@@ -15,7 +15,7 @@ import { videoMimeType } from "@t3tools/shared/video";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { AppText } from "../../components/ui/AppText";
-import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
+import { useAssetUrlState, useImageAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import { assetImageCacheKey } from "../../lib/assetImageSource";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
@@ -34,12 +34,16 @@ export const PullRequestMediaContext = createContext<PullRequestMediaLocation | 
 
 const pullRequestMediaKind = makePullRequestMediaKindAtom(fetch);
 
-export function usePullRequestMediaUrl(url: string) {
+/** An image keeps showing through a dropped connection; a video needs one to play. */
+export function usePullRequestMediaUrl(url: string, isImage = true) {
   const context = useContext(PullRequestMediaContext);
   const source = pullRequestMediaSource(url, context);
   const resource = "resource" in source ? (source.resource ?? null) : null;
-  const asset = useAssetUrlState(context?.environmentId ?? null, resource);
-  const refresh = useRefreshAssetUrl(context?.environmentId ?? null, resource);
+  const environmentId = context?.environmentId ?? null;
+  const imageAsset = useImageAssetUrlState(environmentId, isImage ? resource : null);
+  const videoAsset = useAssetUrlState(environmentId, isImage ? null : resource);
+  const asset = isImage ? imageAsset : videoAsset;
+  const refresh = useRefreshAssetUrl(environmentId, resource);
   const { uri, proxied, unavailable } = pullRequestMediaUri(url, resource !== null, asset);
   return {
     uri,
@@ -60,15 +64,15 @@ export function PullRequestMedia(props: {
   readonly caption?: string;
   readonly compact?: boolean;
 }) {
-  const media = usePullRequestMediaUrl(props.url);
+  const [knownKind, setKnownKind] = useState<"image" | "video" | null>(null);
+  const kind = props.kind === "unknown" ? knownKind : props.kind;
+  const media = usePullRequestMediaUrl(props.url, kind === "image");
   const gt = useGT();
   const visible = useContext(PullRequestMediaVisibleContext);
   const context = useContext(PullRequestMediaContext);
   const withGallery = useFilePreviewGallery();
   const [image, setImage] = useState<FilePreviewSource | null>(null);
   const [video, setVideo] = useState<VideoPreviewSource | null>(null);
-  const [knownKind, setKnownKind] = useState<"image" | "video" | null>(null);
-  const kind = props.kind === "unknown" ? knownKind : props.kind;
   const detected = useAtomValue(pullRequestMediaKind(kind === null ? media.uri : null));
   const detectedKind = detected._tag === "Success" ? detected.value : null;
   if (kind === null && detectedKind !== null) setKnownKind(detectedKind);

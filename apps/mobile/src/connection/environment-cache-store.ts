@@ -26,6 +26,7 @@ import {
   attachProjectFaviconDatabase,
   projectFaviconDatabaseCache,
 } from "../lib/projectFaviconDatabaseCache";
+import { attachRememberedAssetUrlDatabase } from "../state/rememberedAssetUrls";
 
 const yieldToScrollIdle = yieldToHostTimer.pipe(Effect.andThen(waitUntilScrollIdle));
 
@@ -139,6 +140,7 @@ function loadDecodedCache<A, B, E>(input: {
 export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
   const database = yield* MobileDatabase.MobileDatabase;
   attachProjectFaviconDatabase(database);
+  attachRememberedAssetUrlDatabase(database);
   const encodeStoredShellSnapshot = makeStoredShellSnapshotEncoder({
     yieldToHost: yieldToScrollIdle,
   });

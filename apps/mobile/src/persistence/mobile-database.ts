@@ -17,6 +17,7 @@ export const ClientCacheKind = Schema.Literals([
   "vcs-refs",
   "project-favicon",
   "pull-request",
+  "asset-url",
 ]);
 export type ClientCacheKind = typeof ClientCacheKind.Type;
 
@@ -282,6 +283,18 @@ const makeLazy = Effect.gen(function* () {
                   environmentId,
                   environmentId,
                   Date.now() - 30 * 24 * 60 * 60_000,
+                );
+              }
+              if (kind === "asset-url") {
+                await transaction.runAsync(
+                  `DELETE FROM client_cache WHERE environment_id = ? AND kind = 'asset-url'
+                 AND cache_key NOT IN (
+                   SELECT cache_key FROM client_cache
+                   WHERE environment_id = ? AND kind = 'asset-url'
+                   ORDER BY updated_at DESC, cache_key LIMIT 1000
+                 )`,
+                  environmentId,
+                  environmentId,
                 );
               }
             };

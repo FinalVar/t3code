@@ -57,6 +57,29 @@ describe("offline pull request cache", () => {
     }),
   );
 
+  it.effect("keeps the newest thousand signed image URLs of each environment", () =>
+    Effect.gen(function* () {
+      const sqlite = yield* Effect.promise(sqliteDatabase);
+      const database = yield* MobileDatabase.make;
+      // Opening the database creates the table the rows below go into.
+      yield* database.saveCache(otherEnvironment, "asset-url", "other", 1, "{}");
+      const insert = sqlite.prepare(
+        `INSERT INTO client_cache (environment_id, kind, cache_key, schema_version, payload, updated_at)
+         VALUES (?, 'asset-url', ?, 1, '{}', ?)`,
+      );
+      for (let index = 0; index < 1_000; index += 1)
+        insert.run(environmentId, `image-${index}`, index);
+      yield* database.saveCache(environmentId, "asset-url", "newest", 1, "{}");
+
+      const has = (environment: typeof environmentId, key: string) =>
+        database.loadCache(environment, "asset-url", key).pipe(Effect.map(Option.isSome));
+      expect(yield* has(environmentId, "image-0")).toBe(false);
+      expect(yield* has(environmentId, "image-1")).toBe(true);
+      expect(yield* has(environmentId, "newest")).toBe(true);
+      expect(yield* has(otherEnvironment, "other")).toBe(true);
+    }),
+  );
+
   it.effect(
     "trims pull-request caches by expiry, count, and UTF-8 bytes without touching other scopes",
     () =>
