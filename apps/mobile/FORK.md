@@ -93,6 +93,9 @@ git fetch upstream && git merge upstream/main
   玻璃共用结果。否则 WebView 一帧被画好几遍，RenderThread 会在它的 Vulkan 绘制里崩掉或死锁。不要改成给
   WebView 单独加硬件图层：对话里的 HTML 卡片滚进屏幕后会一直空白。
 - 原地显示的图片用 `useImageAssetUrl`（断线后保留已显示的图），不要用 `useAssetUrl`（断线即清空）。
+- 图片最近一次签名的地址和文件版本存在手机数据库里（`state/rememberedAssetUrls.ts`，每个环境留最近 1000 条）。
+  打开对话时还没连上，就靠它从图片缓存里直接显示；缓存里没有的仍等环境签新地址。
+- 首页失败对话的那行报错经过 `lib/threadErrorLine.ts`：网页和 JSON 变成一句话，正常句子不动。对话里仍显示原文。
 - 远程图片加载失败会自动重试 3 次，再失败显示「重试」（`lib/useImageLoadRetry.ts`）。Android 全屏看图
   先用聊天里已缓存的文件（`lib/previewImageFile.ts`），点开立即出现，不等整组图片的地址。
 - 聊天页只留正文、输入框和要用户马上处理的东西（审批、提问、断线、报错、排队消息）。其余状态都进

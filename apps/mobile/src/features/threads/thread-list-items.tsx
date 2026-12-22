@@ -101,6 +101,7 @@ import { useNowAfter } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { copyThreadReference } from "../../lib/copyThreadReference";
+import { threadErrorLine } from "../../lib/threadErrorLine";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { flattenThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useControlTheme } from "../../components/ui/useControlTheme";
@@ -2288,7 +2289,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       error={
         showsError
           ? {
-              text: thread.runtime?.lastError ?? "",
+              text: threadErrorLine(thread.runtime?.lastError ?? "", m),
               className: selected
                 ? selectedThreadRowColors.mutedForegroundClassName
                 : status === "limited"
