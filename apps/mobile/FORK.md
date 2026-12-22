@@ -89,3 +89,14 @@ git fetch upstream && git merge upstream/main
 - 设置：外观 → 液态玻璃（完整 / 减弱 / 关闭）；对话 → 触感反馈（Android 默认关）；
   环境 → 后台保活（有 agent 在跑时保持连接，后台闲置 10 分钟后自动停止）。
 - 手机上没有底部标签栏和新建悬浮按钮，新建在顶栏，设置从品牌标题进。
+- 液态玻璃的取景层里一旦有 WebView，就整层只画一次（`T3GlassTargetModule.kt` 的 `drawsOnce`），页面和
+  玻璃共用结果。否则 WebView 一帧被画好几遍，RenderThread 会在它的 Vulkan 绘制里崩掉或死锁。不要改成给
+  WebView 单独加硬件图层：对话里的 HTML 卡片滚进屏幕后会一直空白。
+- 原地显示的图片用 `useImageAssetUrl`（断线后保留已显示的图），不要用 `useAssetUrl`（断线即清空）。
+- 远程图片加载失败会自动重试 3 次，再失败显示「重试」（`lib/useImageLoadRetry.ts`）。Android 全屏看图
+  先用聊天里已缓存的文件（`lib/previewImageFile.ts`），点开立即出现，不等整组图片的地址。
+- 聊天页只留正文、输入框和要用户马上处理的东西（审批、提问、断线、报错、排队消息）。其余状态都进
+  「状态」面板（`ThreadStatusSheet`，点标题打开）：后台任务、智能体、侧聊、浏览器、设备、目标、访客链接、
+  暂缓/归档、上下文和额度。标题旁的小圆点表示有东西在跑，橙色表示在等用户。上游新加的状态条照此收进去。
+- 侧聊在状态面板里逐条列出，点一条就进那条。侧聊页只显示自己的消息，不重复主对话的正文
+  （`side-chat-rows.ts`）。

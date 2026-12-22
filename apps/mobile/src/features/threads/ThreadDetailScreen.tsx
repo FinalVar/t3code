@@ -238,6 +238,8 @@ import {
   type FloatingWorkingStatus,
 } from "./floating-working-status";
 import { ThreadGoalSheet } from "./ThreadGoalSheet";
+import { type ThreadStatusItem, ThreadStatusSheet } from "./ThreadStatusSheet";
+import type { ThreadUsage } from "./thread-usage";
 import { ThreadStatusLine, type ThreadStatusLineModel } from "./thread-context-divider";
 import {
   derivePendingUserInputMaxHeight,
@@ -256,7 +258,8 @@ import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
-import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
+import { ThreadGuestShareBar, ThreadGuestShareCard } from "./ThreadGuestShareBar";
+import { sideChatOwnRows } from "./side-chat-rows";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -289,6 +292,12 @@ export interface ThreadDetailScreenProps {
   readonly sideChats?: ReadonlyArray<EnvironmentThreadShell>;
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
+  /**
+   * Fork: set where the thread's state shows in the Status panel instead of on the page. `usage`
+   * is only passed while the panel is open, so streaming does not re-render the screen for it.
+   */
+  readonly statusPanel?: { readonly open: boolean; readonly usage: ThreadUsage | null } | undefined;
+  readonly onCloseStatusPanel?: () => void;
   readonly onOpenAgentsInspector?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
@@ -504,7 +513,11 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
+  const feedRows =
+    structure?.projection.thread.lineage.sideChat === true
+      ? sideChatOwnRows(timelineVisibleTurnItems)
+      : timelineVisibleTurnItems;
+  const baseFeed = buildThreadFeed(feedRows, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
     nodes: structure?.projection.nodes,
@@ -919,7 +932,6 @@ function ThreadDetailBody(
     };
   };
   // The background line shows only while its toggle is on; the user's line always shows.
-  // Fork: Android turns it on from the Usage sheet (ThreadUsageTitleButton).
   const showBackground = props.onCloseBackground !== undefined;
   const backgroundLine = showBackground ? workLine("background", background, true) : null;
   const userActionLine = workLine("user-action", userAction, backgroundLine === null);
@@ -964,7 +976,10 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
+  const statusPanel = props.statusPanel;
+  const statusLines = statusPanel
+    ? []
+    : [userActionLine, lifecycleLine].filter((line) => line !== null);
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -989,6 +1004,30 @@ function ThreadDetailBody(
     setGoalSheetThreadKey(null);
   }
   const goalSheetOpen = goalSheetThreadKey === selectedThreadKey && goalPresentation !== null;
+  const goalAction = (
+    label: string,
+    accessibilityLabel: string,
+    command: string,
+  ): FloatingStatusAction => ({
+    label,
+    accessibilityLabel,
+    disabled: goalActionsDisabled,
+    onPress: () => void runGoalCommand(command),
+  });
+  const goalActions = [
+    ...(canResumeGoal ? [goalAction(gt`Resume`, gt`Resume goal`, "/goal resume")] : []),
+    ...(canClearGoal ? [goalAction(gt`Clear`, gt`Clear goal`, "/goal clear")] : []),
+  ];
+  const goalAccessibilityLabel =
+    goalPresentation === null
+      ? ""
+      : goalPresentation.usage === null
+        ? `${goalPresentation.title}: ${goalPresentation.objective}`
+        : `${goalPresentation.title}, ${goalPresentation.usage}: ${goalPresentation.objective}`;
+  const openGoal = () => {
+    Keyboard.dismiss();
+    setGoalSheetThreadKey(selectedThreadKey);
+  };
   const floatingStatus = ((): FloatingWorkingStatus | null => {
     const connectionStatus = connectionFloatingStatus(
       {
@@ -1053,34 +1092,15 @@ function ThreadDetailBody(
         },
       };
     }
+    if (statusPanel) return null;
     if (goalPresentation !== null) {
-      const goalAction = (
-        label: string,
-        accessibilityLabel: string,
-        command: string,
-      ): FloatingStatusAction => ({
-        label,
-        accessibilityLabel,
-        disabled: goalActionsDisabled,
-        onPress: () => void runGoalCommand(command),
-      });
-      const goalActions = [
-        ...(canResumeGoal ? [goalAction(gt`Resume`, gt`Resume goal`, "/goal resume")] : []),
-        ...(canClearGoal ? [goalAction(gt`Clear`, gt`Clear goal`, "/goal clear")] : []),
-      ];
       return {
         kind: "goal",
         label: goalPresentation.title,
         usage: goalPresentation.usage,
         objective: goalPresentation.objective,
-        accessibilityLabel:
-          goalPresentation.usage === null
-            ? `${goalPresentation.title}: ${goalPresentation.objective}`
-            : `${goalPresentation.title}, ${goalPresentation.usage}: ${goalPresentation.objective}`,
-        onPress: () => {
-          Keyboard.dismiss();
-          setGoalSheetThreadKey(selectedThreadKey);
-        },
+        accessibilityLabel: goalAccessibilityLabel,
+        onPress: openGoal,
         actions: goalActions,
       };
     }
@@ -1090,12 +1110,103 @@ function ThreadDetailBody(
     return null;
   })();
   const showWorkingControl = floatingStatus !== null;
+  // Fork: what the Status panel lists, most pressing first.
+  const statusItems = (): ReadonlyArray<ThreadStatusItem> => {
+    const lineItem = (
+      line: ThreadStatusLineModel | null,
+      extra?: Pick<ThreadStatusItem, "detail" | "needsUser">,
+    ): ReadonlyArray<ThreadStatusItem> => {
+      if (line === null) return [];
+      const { action, ...item } = line;
+      return [{ ...item, ...extra, actions: action ? [action] : [] }];
+    };
+    return [
+      ...lineItem(workLine("user-action", userAction, background === null), { needsUser: true }),
+      ...lineItem(lifecycleLine),
+      ...lineItem(workLine("background", background, true), {
+        detail: background
+          ? compactBackgroundWorkLabels(background.items, messages)
+              .map((item) => item.label)
+              .join(", ")
+          : undefined,
+      }),
+      ...(goalPresentation !== null
+        ? [
+            {
+              key: "goal",
+              icon: "target",
+              label: goalPresentation.title,
+              detail: goalPresentation.objective,
+              accessibilityLabel: goalAccessibilityLabel,
+              onOpen: openGoal,
+              actions: goalActions,
+            } as const,
+          ]
+        : []),
+      ...(hasSubagents
+        ? [
+            {
+              key: "agents",
+              icon: "person.2",
+              label: gt`Agents`,
+              value: agentsSegment?.label,
+              accessibilityLabel: agentsSegment
+                ? gt`Open agents, ${{ agents: agentsSegment.accessibilityLabel }}`
+                : undefined,
+              onOpen: openAgents,
+            } as const,
+          ]
+        : []),
+      ...(browserTabCount > 0
+        ? [
+            {
+              key: "browser",
+              icon: "globe",
+              label: gt`Browser`,
+              value: browserTabCount > 1 ? String(browserTabCount) : undefined,
+              onOpen: () => openBrowserPreview(),
+            } as const,
+          ]
+        : []),
+      ...(devicePreviewCount > 0
+        ? [
+            {
+              key: "devices",
+              icon: "iphone",
+              label: gt`Devices`,
+              value: devicePreviewCount > 1 ? String(devicePreviewCount) : undefined,
+              onOpen: openDevicePreview,
+            } as const,
+          ]
+        : []),
+      ...(extensionStatus !== null
+        ? [
+            {
+              key: "extension",
+              icon: "info.circle",
+              label: "Pi",
+              detail: props.extensionStatuses?.map((status) => status.text).join(" · "),
+              onOpen: extensionStatus.onPress,
+            } as const,
+          ]
+        : []),
+    ];
+  };
   const showFloatingStatus =
     showWorkingControl ||
     queuedCount > 0 ||
-    agentsSegment !== null ||
-    devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    (!statusPanel && (agentsSegment !== null || devicePreviewCount > 0 || browserTabCount > 0));
+  const openAgents = () => {
+    Keyboard.dismiss();
+    if (openAgentsInspector) {
+      openAgentsInspector();
+      return;
+    }
+    navigation.navigate("ThreadAgents", {
+      environmentId: props.environmentId,
+      threadId: props.selectedThread.id,
+    });
+  };
   const selectedThreadFeed = props.selectedThreadFeed;
   const quietVisibleTurnItems = useQuietVisibleTurnItems(
     selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null,
@@ -1110,7 +1221,10 @@ function ThreadDetailBody(
     (selectedThreadFeed !== undefined
       ? selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpMessageId))
       : props.pendingCreationMessage?.messageId === jumpMessageId ||
-        quietVisibleTurnItems.some(({ item }) => {
+        (props.selectedThread.lineage.sideChat === true
+          ? sideChatOwnRows(quietVisibleTurnItems)
+          : quietVisibleTurnItems
+        ).some(({ item }) => {
           if (item.type === "user_message" || item.type === "assistant_message") {
             return item.messageId === jumpMessageId;
           }
@@ -1802,19 +1916,7 @@ function ThreadDetailBody(
     detailRef: props.selectedThreadDetailRef,
     workspaceRoot: props.threadCwd,
     childThreadInputs,
-    onOpenAgents: hasSubagents
-      ? () => {
-          Keyboard.dismiss();
-          if (openAgentsInspector) {
-            openAgentsInspector();
-            return;
-          }
-          navigation.navigate("ThreadAgents", {
-            environmentId: props.environmentId,
-            threadId: props.selectedThread.id,
-          });
-        }
-      : undefined,
+    onOpenAgents: hasSubagents ? openAgents : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
     footer: props.missingWorkspace ? (
@@ -1950,7 +2052,7 @@ function ThreadDetailBody(
         </LiquidGlassTarget>
       )}
 
-      {showContent ? (
+      {showContent && !statusPanel ? (
         <ThreadBrowserFloat
           key={selectedThreadKey}
           environmentId={props.environmentId}
@@ -2035,29 +2137,19 @@ function ThreadDetailBody(
                     }
                     lift={floatingControlLift}
                     devicePreview={
-                      devicePreviewCount > 0
+                      devicePreviewCount > 0 && !statusPanel
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0
+                      browserTabCount > 0 && !statusPanel
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
-                    agents={agentsSegment}
-                    onOpenAgents={() => {
-                      Keyboard.dismiss();
-                      if (openAgentsInspector) {
-                        openAgentsInspector();
-                        return;
-                      }
-                      navigation.navigate("ThreadAgents", {
-                        environmentId: props.environmentId,
-                        threadId: props.selectedThread.id,
-                      });
-                    }}
+                    agents={statusPanel ? null : agentsSegment}
+                    onOpenAgents={openAgents}
                     queuedCount={queuedCount}
                     onOpenQueue={() => {
                       Keyboard.dismiss();
@@ -2107,11 +2199,13 @@ function ThreadDetailBody(
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
                     />
-                    <ThreadGuestShareBar
-                      threadRef={props.selectedThreadDetailRef}
-                      canOperateThread={props.canOperateThread}
-                    />
-                    {props.sideChats?.length ? (
+                    {statusPanel ? null : (
+                      <ThreadGuestShareBar
+                        threadRef={props.selectedThreadDetailRef}
+                        canOperateThread={props.canOperateThread}
+                      />
+                    )}
+                    {!statusPanel && props.sideChats?.length ? (
                       <ThreadSideChatsRow
                         sideChats={props.sideChats}
                         onClose={props.onCloseSideChats}
@@ -2402,6 +2496,20 @@ function ThreadDetailBody(
             </Animated.View>
           </ComposerPopoverHost>
         </KeyboardStickyView>
+      ) : null}
+      {statusPanel?.open && props.onCloseStatusPanel ? (
+        <ThreadStatusSheet
+          environmentId={props.environmentId}
+          items={statusItems()}
+          sideChats={props.sideChats ?? []}
+          usage={statusPanel.usage}
+          onClose={props.onCloseStatusPanel}
+        >
+          <ThreadGuestShareCard
+            threadRef={props.selectedThreadDetailRef}
+            canOperateThread={props.canOperateThread}
+          />
+        </ThreadStatusSheet>
       ) : null}
       {goalSheetOpen ? (
         <ThreadGoalSheet

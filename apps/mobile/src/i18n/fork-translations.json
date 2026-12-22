@@ -13,12 +13,16 @@
     "22f522e84edf9556": "Eingeschränkt",
     "9f0526efbd20b161": "Haptisches Feedback",
     "5c871884a6513031": "Beim Tippen, bei Schaltern und anderen Aktionen vibrieren.",
-    "b4152b83a0755825": [["title"], ", Nutzung"],
     "93721b61076b5d52": "Voll",
     "8edceb7c8e611cbb": "Reduziert",
     "1538669dd9df661c": "Aus",
     "67aeb2a100f255ab": "Liquid Glass",
-    "e5e03a79f35569ee": "„Reduziert“ behält die mattierten Leisten, aber ohne gebogene Kanten, Randlicht und Druckeffekte. „Aus“ zeichnet deckende Leisten und tastet nichts dahinter ab – am schonendsten für GPU und Akku."
+    "e5e03a79f35569ee": "„Reduziert“ behält die mattierten Leisten, aber ohne gebogene Kanten, Randlicht und Druckeffekte. „Aus“ zeichnet deckende Leisten und tastet nichts dahinter ab – am schonendsten für GPU und Akku.",
+    "4aade0e144617518": "Browser",
+    "dd52aea15db9ef48": "Geräte",
+    "be1da3273ffdb5bd": "Erneut versuchen",
+    "f2edfc475894f077": [["title"], ", Status"],
+    "9b35c0811531b883": [["title"], ", Status, wartet auf dich"]
   },
   "es": {
     "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
@@ -34,12 +38,16 @@
     "22f522e84edf9556": "Restringida",
     "9f0526efbd20b161": "Respuesta háptica",
     "5c871884a6513031": "Vibrar al tocar, al cambiar interruptores y en otras acciones.",
-    "b4152b83a0755825": [["title"], ", uso"],
     "93721b61076b5d52": "Completo",
     "8edceb7c8e611cbb": "Reducido",
     "1538669dd9df661c": "Desactivado",
     "67aeb2a100f255ab": "Vidrio líquido",
-    "e5e03a79f35569ee": "Reducido mantiene las barras esmeriladas sin bordes curvados, brillo de borde ni efectos al pulsar. Desactivado dibuja barras opacas y no muestrea nada detrás, lo más ligero para la GPU y la batería."
+    "e5e03a79f35569ee": "Reducido mantiene las barras esmeriladas sin bordes curvados, brillo de borde ni efectos al pulsar. Desactivado dibuja barras opacas y no muestrea nada detrás, lo más ligero para la GPU y la batería.",
+    "4aade0e144617518": "Navegador",
+    "dd52aea15db9ef48": "Dispositivos",
+    "be1da3273ffdb5bd": "Volver a intentar",
+    "f2edfc475894f077": [["title"], ", Estado"],
+    "9b35c0811531b883": [["title"], ", Estado, te necesita"]
   },
   "fr": {
     "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
@@ -55,12 +63,16 @@
     "22f522e84edf9556": "Restreinte",
     "9f0526efbd20b161": "Retour haptique",
     "5c871884a6513031": "Vibrer lors des appuis, des interrupteurs et d’autres actions.",
-    "b4152b83a0755825": [["title"], ", utilisation"],
     "93721b61076b5d52": "Complet",
     "8edceb7c8e611cbb": "Réduit",
     "1538669dd9df661c": "Désactivé",
     "67aeb2a100f255ab": "Verre liquide",
-    "e5e03a79f35569ee": "Réduit garde les barres dépolies sans bords courbés, liseré lumineux ni effets d’appui. Désactivé dessine des barres opaques sans rien échantillonner derrière, le plus léger pour le GPU et la batterie."
+    "e5e03a79f35569ee": "Réduit garde les barres dépolies sans bords courbés, liseré lumineux ni effets d’appui. Désactivé dessine des barres opaques sans rien échantillonner derrière, le plus léger pour le GPU et la batterie.",
+    "4aade0e144617518": "Navigateur",
+    "dd52aea15db9ef48": "Appareils",
+    "be1da3273ffdb5bd": "Réessayer",
+    "f2edfc475894f077": [["title"], ", État"],
+    "9b35c0811531b883": [["title"], ", État, vous attend"]
   },
   "ja": {
     "0de2d4bb5d4f4472": ["コンテキスト ", ["percent"]],
@@ -76,12 +88,16 @@
     "22f522e84edf9556": "制限あり",
     "9f0526efbd20b161": "触覚フィードバック",
     "5c871884a6513031": "タップやスイッチなどの操作で振動します。",
-    "b4152b83a0755825": [["title"], "、使用量"],
     "93721b61076b5d52": "フル",
     "8edceb7c8e611cbb": "控えめ",
     "1538669dd9df661c": "オフ",
     "67aeb2a100f255ab": "リキッドグラス",
-    "e5e03a79f35569ee": "「控えめ」はすりガラス風のバーを残し、縁の屈折・縁の光・押したときの効果をなくします。「オフ」は不透明なバーを描き、背後を一切サンプリングしないため、GPU とバッテリーへの負担が最も軽くなります。"
+    "e5e03a79f35569ee": "「控えめ」はすりガラス風のバーを残し、縁の屈折・縁の光・押したときの効果をなくします。「オフ」は不透明なバーを描き、背後を一切サンプリングしないため、GPU とバッテリーへの負担が最も軽くなります。",
+    "4aade0e144617518": "ブラウザー",
+    "dd52aea15db9ef48": "デバイス",
+    "be1da3273ffdb5bd": "再試行",
+    "f2edfc475894f077": [["title"], "、状態"],
+    "9b35c0811531b883": [["title"], "、状態、対応が必要"]
   },
   "ko": {
     "0de2d4bb5d4f4472": ["컨텍스트 ", ["percent"]],
@@ -97,12 +113,16 @@
     "22f522e84edf9556": "제한됨",
     "9f0526efbd20b161": "햅틱 피드백",
     "5c871884a6513031": "탭, 스위치 및 기타 동작에서 진동합니다.",
-    "b4152b83a0755825": [["title"], ", 사용량"],
     "93721b61076b5d52": "전체",
     "8edceb7c8e611cbb": "줄임",
     "1538669dd9df661c": "끔",
     "67aeb2a100f255ab": "리퀴드 글래스",
-    "e5e03a79f35569ee": "'줄임'은 반투명한 막대를 유지하되 휘어진 가장자리, 테두리 빛, 누름 효과를 없앱니다. '끔'은 불투명한 막대를 그리고 뒤쪽을 샘플링하지 않아 GPU와 배터리 부담이 가장 적습니다."
+    "e5e03a79f35569ee": "'줄임'은 반투명한 막대를 유지하되 휘어진 가장자리, 테두리 빛, 누름 효과를 없앱니다. '끔'은 불투명한 막대를 그리고 뒤쪽을 샘플링하지 않아 GPU와 배터리 부담이 가장 적습니다.",
+    "4aade0e144617518": "브라우저",
+    "dd52aea15db9ef48": "기기",
+    "be1da3273ffdb5bd": "다시 시도",
+    "f2edfc475894f077": [["title"], ", 상태"],
+    "9b35c0811531b883": [["title"], ", 상태, 확인 필요"]
   },
   "pl": {
     "0de2d4bb5d4f4472": ["Kontekst ", ["percent"]],
@@ -118,12 +138,16 @@
     "22f522e84edf9556": "Ograniczona",
     "9f0526efbd20b161": "Reakcja haptyczna",
     "5c871884a6513031": "Wibruj przy dotknięciach, przełącznikach i innych akcjach.",
-    "b4152b83a0755825": [["title"], ", użycie"],
     "93721b61076b5d52": "Pełny",
     "8edceb7c8e611cbb": "Ograniczony",
     "1538669dd9df661c": "Wyłączony",
     "67aeb2a100f255ab": "Płynne szkło",
-    "e5e03a79f35569ee": "Ograniczony zachowuje matowe paski bez zakrzywionych krawędzi, poświaty obramowania i efektów naciśnięcia. Wyłączony rysuje nieprzezroczyste paski i niczego za nimi nie próbkuje – najlżej dla GPU i baterii."
+    "e5e03a79f35569ee": "Ograniczony zachowuje matowe paski bez zakrzywionych krawędzi, poświaty obramowania i efektów naciśnięcia. Wyłączony rysuje nieprzezroczyste paski i niczego za nimi nie próbkuje – najlżej dla GPU i baterii.",
+    "4aade0e144617518": "Przeglądarka",
+    "dd52aea15db9ef48": "Urządzenia",
+    "be1da3273ffdb5bd": "Spróbuj ponownie",
+    "f2edfc475894f077": [["title"], ", Stan"],
+    "9b35c0811531b883": [["title"], ", Stan, czeka na Ciebie"]
   },
   "pt-BR": {
     "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
@@ -139,12 +163,16 @@
     "22f522e84edf9556": "Restrita",
     "9f0526efbd20b161": "Feedback tátil",
     "5c871884a6513031": "Vibrar ao tocar, alternar chaves e em outras ações.",
-    "b4152b83a0755825": [["title"], ", uso"],
     "93721b61076b5d52": "Completo",
     "8edceb7c8e611cbb": "Reduzido",
     "1538669dd9df661c": "Desativado",
     "67aeb2a100f255ab": "Vidro líquido",
-    "e5e03a79f35569ee": "Reduzido mantém as barras foscas sem bordas curvas, brilho de borda e efeitos ao tocar. Desativado desenha barras opacas e não amostra nada atrás delas, o mais leve para a GPU e a bateria."
+    "e5e03a79f35569ee": "Reduzido mantém as barras foscas sem bordas curvas, brilho de borda e efeitos ao tocar. Desativado desenha barras opacas e não amostra nada atrás delas, o mais leve para a GPU e a bateria.",
+    "4aade0e144617518": "Navegador",
+    "dd52aea15db9ef48": "Dispositivos",
+    "be1da3273ffdb5bd": "Tentar novamente",
+    "f2edfc475894f077": [["title"], ", Status"],
+    "9b35c0811531b883": [["title"], ", Status, precisa de você"]
   },
   "ru": {
     "0de2d4bb5d4f4472": ["Контекст ", ["percent"]],
@@ -160,12 +188,16 @@
     "22f522e84edf9556": "Ограничено",
     "9f0526efbd20b161": "Тактильный отклик",
     "5c871884a6513031": "Вибрация при нажатиях, переключателях и других действиях.",
-    "b4152b83a0755825": [["title"], ", использование"],
     "93721b61076b5d52": "Полный",
     "8edceb7c8e611cbb": "Сниженный",
     "1538669dd9df661c": "Выключен",
     "67aeb2a100f255ab": "Жидкое стекло",
-    "e5e03a79f35569ee": "«Сниженный» оставляет матовые панели без изогнутых краёв, подсветки кромки и эффектов нажатия. «Выключен» рисует непрозрачные панели и ничего не захватывает за ними — самый щадящий для GPU и батареи режим."
+    "e5e03a79f35569ee": "«Сниженный» оставляет матовые панели без изогнутых краёв, подсветки кромки и эффектов нажатия. «Выключен» рисует непрозрачные панели и ничего не захватывает за ними — самый щадящий для GPU и батареи режим.",
+    "4aade0e144617518": "Браузер",
+    "dd52aea15db9ef48": "Устройства",
+    "be1da3273ffdb5bd": "Повторить",
+    "f2edfc475894f077": [["title"], ", Состояние"],
+    "9b35c0811531b883": [["title"], ", Состояние, ждёт вас"]
   },
   "sv": {
     "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
@@ -181,12 +213,16 @@
     "22f522e84edf9556": "Begränsad",
     "9f0526efbd20b161": "Haptisk återkoppling",
     "5c871884a6513031": "Vibrera vid tryck, reglage och andra åtgärder.",
-    "b4152b83a0755825": [["title"], ", användning"],
     "93721b61076b5d52": "Full",
     "8edceb7c8e611cbb": "Reducerad",
     "1538669dd9df661c": "Av",
     "67aeb2a100f255ab": "Flytande glas",
-    "e5e03a79f35569ee": "Reducerad behåller de frostade fälten utan böjda kanter, kantljus och tryckeffekter. Av ritar ogenomskinliga fält och läser inget bakom dem, det lättaste för GPU och batteri."
+    "e5e03a79f35569ee": "Reducerad behåller de frostade fälten utan böjda kanter, kantljus och tryckeffekter. Av ritar ogenomskinliga fält och läser inget bakom dem, det lättaste för GPU och batteri.",
+    "4aade0e144617518": "Webbläsare",
+    "dd52aea15db9ef48": "Enheter",
+    "be1da3273ffdb5bd": "Försök igen",
+    "f2edfc475894f077": [["title"], ", Status"],
+    "9b35c0811531b883": [["title"], ", Status, väntar på dig"]
   },
   "zh": {
     "0de2d4bb5d4f4472": ["上下文 ", ["percent"]],
@@ -202,11 +238,15 @@
     "22f522e84edf9556": "受限制",
     "9f0526efbd20b161": "触感反馈",
     "5c871884a6513031": "点按、切换开关等操作时振动。",
-    "b4152b83a0755825": [["title"], "，用量"],
     "93721b61076b5d52": "完整",
     "8edceb7c8e611cbb": "减弱",
     "1538669dd9df661c": "关闭",
     "67aeb2a100f255ab": "液态玻璃",
-    "e5e03a79f35569ee": "“减弱”保留磨砂质感的栏位，去掉边缘折射、边缘高光和按压效果。“关闭”绘制不透明的栏位，不采样背后的内容，对 GPU 和电量最友好。"
+    "e5e03a79f35569ee": "“减弱”保留磨砂质感的栏位，去掉边缘折射、边缘高光和按压效果。“关闭”绘制不透明的栏位，不采样背后的内容，对 GPU 和电量最友好。",
+    "4aade0e144617518": "浏览器",
+    "dd52aea15db9ef48": "设备",
+    "be1da3273ffdb5bd": "重试",
+    "f2edfc475894f077": [["title"], "，状态"],
+    "9b35c0811531b883": [["title"], "，状态，需要你处理"]
   }
 }

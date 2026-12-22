@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
@@ -52,6 +52,16 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
     const error = squashAtomCommandFailure(result);
     Dialog.alert(failureTitle, errorDisplayMessage(error, m) ?? m(msg("Try again.")));
   }
+}
+
+/** Fork: the owner's guest link controls as a card of the Status panel. */
+export function ThreadGuestShareCard(props: ComponentProps<typeof ThreadGuestShareBar>) {
+  if (useThreadGuestShare(props.threadRef) === null) return null;
+  return (
+    <View className="rounded-2xl border-continuous bg-card pt-2">
+      <ThreadGuestShareBar {...props} />
+    </View>
+  );
 }
 
 /**

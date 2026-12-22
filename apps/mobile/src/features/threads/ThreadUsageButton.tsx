@@ -7,9 +7,6 @@ import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView } from "../../components/ui/AppSymbol";
-import { isAppSymbolName } from "../../components/ui/AppSymbol.android";
-import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { Sheet } from "../../components/ui/Sheet";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useControlTheme } from "../../components/ui/useControlTheme";
@@ -24,215 +21,122 @@ function ringStrokeColor(percent: number | null, fallback: string): string {
   return fallback;
 }
 
-type ThreadActivityItem = Extract<AppBarMenuItem, { readonly onPress: () => void }>;
-
-// Fork: Android's thread bar has no More actions menu, so its items (agents, side chats,
-// background work) open from the top of the Usage sheet instead.
-function ThreadActivityRows(props: {
-  readonly items: ReadonlyArray<ThreadActivityItem>;
-  readonly onClose: () => void;
-}) {
-  return (
-    <View className="overflow-hidden rounded-2xl border-continuous bg-card">
-      {props.items.map((item, index) => (
-        <Pressable
-          key={item.id}
-          accessibilityRole="button"
-          accessibilityLabel={item.title}
-          accessibilityState={{ selected: item.selected === true }}
-          className={
-            index === 0
-              ? "min-h-12 flex-row items-center gap-3 px-4 active:opacity-70"
-              : "min-h-12 flex-row items-center gap-3 border-t border-border-subtle px-4 active:opacity-70"
-          }
-          onPress={() => {
-            props.onClose();
-            item.onPress();
-          }}
-        >
-          {item.icon && isAppSymbolName(item.icon) ? (
-            <SymbolView name={item.icon} size={16} tintColorClassName="accent-foreground-muted" />
-          ) : null}
-          <Text className="flex-1 text-base text-foreground" numberOfLines={1}>
-            {item.title}
-          </Text>
-          {item.selected ? (
-            <SymbolView name="checkmark" size={14} tintColorClassName="accent-foreground" />
-          ) : (
-            <SymbolView
-              name="chevron.right"
-              size={12}
-              tintColorClassName="accent-foreground-muted"
-            />
-          )}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function threadActivityItems(
-  items: ReadonlyArray<AppBarMenuItem> | undefined,
-): ReadonlyArray<ThreadActivityItem> {
-  return (items ?? []).filter((item): item is ThreadActivityItem => "onPress" in item);
-}
-
-function ThreadUsageSheet(props: {
+/** Context in use, then each account's quota. */
+export function ThreadUsageCards(props: {
   readonly environmentId: EnvironmentId;
-  readonly usage: ThreadUsage | null;
-  readonly activityItems?: ReadonlyArray<ThreadActivityItem>;
-  readonly onClose: () => void;
+  readonly usage: ThreadUsage;
 }) {
-  const gt = useGT();
-  const contextPercent = props.usage?.contextPercent ?? null;
-  const usedTokens = props.usage?.usedTokens ?? null;
-  const maxTokens = props.usage?.maxTokens ?? null;
-  const limits = props.usage?.limits ?? null;
+  const { contextPercent, usedTokens, maxTokens, limits } = props.usage;
   const clamped = contextPercent === null ? 0 : Math.min(100, Math.max(0, contextPercent));
   const rounded = contextPercent === null ? null : Math.round(clamped);
   const limitsNow = limits ? Date.parse(limits.createdAt) : 0;
 
+  return (
+    <>
+      {rounded !== null ? (
+        <View className="gap-2.5 rounded-2xl border-continuous bg-card p-4">
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Text className="text-base font-t3-medium text-foreground">
+              <T>Context</T>
+            </Text>
+            <Text className="text-base font-t3-medium tabular-nums text-foreground">
+              {rounded}%
+            </Text>
+          </View>
+          <View className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle">
+            <View
+              className={
+                rounded >= 90
+                  ? "h-full rounded-full bg-red-500"
+                  : rounded >= 75
+                    ? "h-full rounded-full bg-amber-500"
+                    : "h-full rounded-full bg-foreground"
+              }
+              style={{ flex: clamped }}
+            />
+            <View style={{ flex: Math.max(0, 100 - clamped) }} />
+          </View>
+          {usedTokens !== null && maxTokens !== null ? (
+            <Text className="text-xs tabular-nums text-foreground-muted">
+              {formatTokens(usedTokens)} / {formatTokens(maxTokens)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {limits && (limits.accounts.length > 0 || limits.notices.length > 0) ? (
+        <View className="overflow-hidden rounded-2xl border-continuous bg-card">
+          {limits.accounts.map((account, index) => {
+            const resetCreditInput =
+              account.resetCreditInput ??
+              (account.instanceId ? { instanceId: account.instanceId } : undefined);
+            const driverLabel = providerClients.get(account.driver)?.label ?? account.driver;
+            return (
+              <AccountLimits
+                key={account.id}
+                dense
+                first={index === 0}
+                driver={account.driver}
+                accentColor={account.accentColor}
+                label={driverLabel}
+                instanceLabel={
+                  account.instanceId
+                    ? account.displayName?.trim() ||
+                      (String(account.instanceId) !== String(account.driver)
+                        ? account.instanceId
+                        : driverLabel)
+                    : account.label
+                }
+                detail={account.plan}
+                limits={account.limits}
+                now={limitsNow}
+                footer={
+                  resetCreditInput && account.limits.resetCredits ? (
+                    <ResetCredits
+                      dense
+                      environmentId={props.environmentId}
+                      input={resetCreditInput}
+                      credits={account.limits.resetCredits}
+                      now={limitsNow}
+                    />
+                  ) : undefined
+                }
+              />
+            );
+          })}
+          {limits.notices.map((notice) => (
+            <Text
+              key={notice}
+              className={
+                limits.accounts.length === 0
+                  ? "px-4 py-3 text-xs text-foreground-muted"
+                  : "border-t border-border-subtle px-4 py-3 text-xs text-foreground-muted"
+              }
+            >
+              {notice}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function ThreadUsageSheet(props: {
+  readonly environmentId: EnvironmentId;
+  readonly usage: ThreadUsage;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
   return (
     <Sheet title={gt`Usage`} onClose={props.onClose}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-3 px-4 pb-6 pt-2"
       >
-        {props.activityItems?.length ? (
-          <ThreadActivityRows items={props.activityItems} onClose={props.onClose} />
-        ) : null}
-        {rounded !== null ? (
-          <View className="gap-2.5 rounded-2xl border-continuous bg-card p-4">
-            <View className="flex-row items-baseline justify-between gap-3">
-              <Text className="text-base font-t3-medium text-foreground">
-                <T>Context</T>
-              </Text>
-              <Text className="text-base font-t3-medium tabular-nums text-foreground">
-                {rounded}%
-              </Text>
-            </View>
-            <View className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle">
-              <View
-                className={
-                  rounded >= 90
-                    ? "h-full rounded-full bg-red-500"
-                    : rounded >= 75
-                      ? "h-full rounded-full bg-amber-500"
-                      : "h-full rounded-full bg-foreground"
-                }
-                style={{ flex: clamped }}
-              />
-              <View style={{ flex: Math.max(0, 100 - clamped) }} />
-            </View>
-            {usedTokens !== null && maxTokens !== null ? (
-              <Text className="text-xs tabular-nums text-foreground-muted">
-                {formatTokens(usedTokens)} / {formatTokens(maxTokens)}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {limits && (limits.accounts.length > 0 || limits.notices.length > 0) ? (
-          <View className="overflow-hidden rounded-2xl border-continuous bg-card">
-            {limits.accounts.map((account, index) => {
-              const resetCreditInput =
-                account.resetCreditInput ??
-                (account.instanceId ? { instanceId: account.instanceId } : undefined);
-              const driverLabel = providerClients.get(account.driver)?.label ?? account.driver;
-              return (
-                <AccountLimits
-                  key={account.id}
-                  dense
-                  first={index === 0}
-                  driver={account.driver}
-                  accentColor={account.accentColor}
-                  label={driverLabel}
-                  instanceLabel={
-                    account.instanceId
-                      ? account.displayName?.trim() ||
-                        (String(account.instanceId) !== String(account.driver)
-                          ? account.instanceId
-                          : driverLabel)
-                      : account.label
-                  }
-                  detail={account.plan}
-                  limits={account.limits}
-                  now={limitsNow}
-                  footer={
-                    resetCreditInput && account.limits.resetCredits ? (
-                      <ResetCredits
-                        dense
-                        environmentId={props.environmentId}
-                        input={resetCreditInput}
-                        credits={account.limits.resetCredits}
-                        now={limitsNow}
-                      />
-                    ) : undefined
-                  }
-                />
-              );
-            })}
-            {limits.notices.map((notice) => (
-              <Text
-                key={notice}
-                className={
-                  limits.accounts.length === 0
-                    ? "px-4 py-3 text-xs text-foreground-muted"
-                    : "border-t border-border-subtle px-4 py-3 text-xs text-foreground-muted"
-                }
-              >
-                {notice}
-              </Text>
-            ))}
-          </View>
-        ) : null}
+        <ThreadUsageCards environmentId={props.environmentId} usage={props.usage} />
       </ScrollView>
     </Sheet>
-  );
-}
-
-/** Floating thread bar title capsule that opens the same context & provider quota sheet on tap. */
-export function ThreadUsageTitleButton(props: {
-  readonly environmentId: EnvironmentId;
-  readonly title: string;
-  readonly usage: ThreadUsage | null;
-  readonly activityItems?: ReadonlyArray<AppBarMenuItem>;
-}) {
-  const gt = useGT();
-  const [open, setOpen] = useState(false);
-  const { buttonSize } = useAndroidControlSizing();
-  const activityItems = threadActivityItems(props.activityItems);
-  const canOpen = props.usage !== null || activityItems.length > 0;
-
-  return (
-    <>
-      <Pressable
-        accessibilityLabel={canOpen ? gt`${{ title: props.title }}, Usage` : props.title}
-        accessibilityRole="button"
-        disabled={!canOpen}
-        hitSlop={{ left: 16, right: 16 }}
-        onPress={() => setOpen(true)}
-        className="shrink flex-row items-center justify-center active:opacity-70"
-        style={{ height: buttonSize, minWidth: 0 }}
-      >
-        <Text
-          textRole="body"
-          numberOfLines={1}
-          className="shrink font-t3-bold text-header-foreground"
-        >
-          {props.title}
-        </Text>
-      </Pressable>
-
-      {open && canOpen ? (
-        <ThreadUsageSheet
-          environmentId={props.environmentId}
-          usage={props.usage}
-          activityItems={activityItems}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
-    </>
   );
 }
 

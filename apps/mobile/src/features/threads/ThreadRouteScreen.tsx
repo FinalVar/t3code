@@ -159,7 +159,9 @@ import {
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+import { sideChatStartLoaded } from "./side-chat-rows";
 import { useStartSideChat } from "./useStartSideChat";
+import { useThreadStatusSignal } from "./useThreadStatusSignal";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -832,16 +834,17 @@ function ThreadRouteContent(
       return undefined;
     }
     const gaps = history.gaps ?? [];
-    if (
-      !history.hasMoreHistory &&
-      history.error === null &&
-      gaps.length === 0 &&
-      !hasDeferredTurnWork
-    ) {
+    const hasMoreHistory =
+      history.hasMoreHistory &&
+      !(
+        selectedThread.lineage.sideChat === true &&
+        sideChatStartLoaded(selectedThreadDetail?.visibleTurnItems ?? [])
+      );
+    if (!hasMoreHistory && history.error === null && gaps.length === 0 && !hasDeferredTurnWork) {
       return undefined;
     }
     return {
-      hasMoreHistory: history.hasMoreHistory,
+      hasMoreHistory,
       loading: history.loading,
       error: history.error === null ? null : threadErrorText(history.error, m),
       gaps,
@@ -1570,6 +1573,15 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
+  // Fork: on Android all of this opens in one panel from the thread's title (ThreadStatusSheet).
+  const usesStatusPanel = Platform.OS === "android" && !props.inspectorPresentation;
+  const [statusThread, setStatusThread] = useState<string | null>(null);
+  const statusOpen = statusThread !== null && statusThread === routeThreadIdentity;
+  const statusSignal = useThreadStatusSignal({
+    thread: usesStatusPanel && canShowActivity ? selectedThread : null,
+    sideChatNeedsUser: pendingSideChats.length > 0,
+    serverConfig: routeEnvironmentRuntime?.serverConfig ?? null,
+  });
   const activityItems: AppBarMenuItem[] = [];
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
@@ -1597,9 +1609,10 @@ function ThreadRouteContent(
       onPress: () => toggleActivity("background"),
     });
   }
-  const activityMenu: AppBarMenu | null = activityItems.length
-    ? { title: gt`More actions`, icon: "ellipsis", items: activityItems }
-    : null;
+  const activityMenu: AppBarMenu | null =
+    activityItems.length && !usesStatusPanel
+      ? { title: gt`More actions`, icon: "ellipsis", items: activityItems }
+      : null;
   const floatsInspectorHeader = Platform.OS === "android";
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
@@ -1666,6 +1679,8 @@ function ThreadRouteContent(
               originLabel={headerOriginLabel}
               gitControls={threadGitControlProps}
               activityMenu={activityMenu}
+              onOpenStatus={() => setStatusThread(routeThreadIdentity)}
+              statusSignal={statusSignal}
               hasThreadCwd={selectedThreadCwd !== null}
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
@@ -1678,8 +1693,21 @@ function ThreadRouteContent(
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
-        // Fork: Android turns them on from the Usage sheet (ThreadUsageTitleButton).
-        sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}
+        sideChats={
+          usesStatusPanel
+            ? canShowActivity
+              ? sideChats
+              : undefined
+            : activity?.kind === "side-chats"
+              ? sideChats
+              : pendingSideChats
+        }
+        statusPanel={
+          usesStatusPanel
+            ? { open: statusOpen, usage: statusOpen ? composer.usage : null }
+            : undefined
+        }
+        onCloseStatusPanel={() => setStatusThread(null)}
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}

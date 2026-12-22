@@ -40,7 +40,8 @@ import {
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
 import type { ThreadUsage } from "./thread-usage";
-import { ThreadUsageButton, ThreadUsageTitleButton } from "./ThreadUsageButton";
+import { ThreadStatusTitleButton, type ThreadStatusSignal } from "./ThreadStatusTitleButton";
+import { ThreadUsageButton } from "./ThreadUsageButton";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
@@ -49,6 +50,9 @@ export function ThreadHeader(props: {
   readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
   readonly activityMenu?: AppBarMenu | null;
+  /** Fork: opens Android's Status panel, which the title's dot announces. */
+  readonly onOpenStatus?: (() => void) | undefined;
+  readonly statusSignal?: ThreadStatusSignal;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
   readonly hasThreadCwd: boolean;
@@ -166,7 +170,7 @@ export function ThreadHeader(props: {
       : (gitMenu ?? props.activityMenu);
   const isAndroid = Platform.OS === "android";
   // Fork: Android drops Files, Git, Terminal, and Context Ring icons from the thread top bar;
-  // instead the thread title is a clickable glass capsule that opens the Usage sheet.
+  // instead the thread title is a clickable glass capsule that opens the Status panel.
   const menus = isAndroid
     ? []
     : [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
@@ -176,11 +180,10 @@ export function ThreadHeader(props: {
       title={props.title}
       titleContent={
         isAndroid ? (
-          <ThreadUsageTitleButton
-            environmentId={environmentId}
+          <ThreadStatusTitleButton
             title={props.title}
-            usage={props.usage ?? null}
-            activityItems={props.activityMenu?.items}
+            signal={props.statusSignal}
+            onPress={props.onOpenStatus}
           />
         ) : undefined
       }
