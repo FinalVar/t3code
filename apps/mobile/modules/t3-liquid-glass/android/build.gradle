@@ -17,4 +17,7 @@ dependencies {
   implementation project(':expo-modules-core')
   implementation 'com.facebook.react:react-android'
   implementation 'androidx.core:core:1.17.0'
+  // The bottom sheet react-native-screens opens; keep both on its versions.
+  implementation 'androidx.coordinatorlayout:coordinatorlayout:1.2.0'
+  implementation 'com.google.android.material:material:1.14.0'
 }

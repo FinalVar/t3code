@@ -26,6 +26,11 @@ export interface FitSheetFrameProps {
   readonly avoidsKeyboard?: boolean;
   /** The surface behind the header. Defaults to `bg-sheet`. */
   readonly background?: "bg-sheet" | "bg-header";
+  /**
+   * Android only: lets the sheet grow up to the status bar, past FIT_SHEET_MAX_HEIGHT, and hears
+   * whether its content fills all of that.
+   */
+  readonly onFilledChange?: ((filled: boolean) => void) | undefined;
 }
 
 /**

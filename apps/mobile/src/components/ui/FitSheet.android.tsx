@@ -22,11 +22,16 @@ export function FitSheetFrame({
   header,
   avoidsKeyboard,
   background = "bg-sheet",
+  onFilledChange,
   children,
 }: FitSheetFrameProps) {
   return (
     <FloatingBarContext value={false}>
-      <SheetContainer avoidsKeyboard={avoidsKeyboard} background={background}>
+      <SheetContainer
+        avoidsKeyboard={avoidsKeyboard}
+        background={background}
+        onFilledChange={onFilledChange}
+      >
         <ScreenContent fitToContents>{children}</ScreenContent>
         {header}
       </SheetContainer>
@@ -80,10 +85,17 @@ export function FitSheet({
 function SheetContainer(props: {
   readonly avoidsKeyboard?: boolean;
   readonly background?: string;
+  readonly onFilledChange?: ((filled: boolean) => void) | undefined;
   readonly children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
-  const style = { maxHeight: height * FIT_SHEET_MAX_HEIGHT };
+  const insets = useSafeAreaInsets();
+  const { onFilledChange } = props;
+  // The native sheet adds the bottom inset under this content.
+  const maxHeight = onFilledChange
+    ? height - insets.top - insets.bottom
+    : height * FIT_SHEET_MAX_HEIGHT;
+  const style = { maxHeight };
   return props.avoidsKeyboard ? (
     <KeyboardAvoidingView
       automaticOffset
@@ -99,6 +111,11 @@ function SheetContainer(props: {
       collapsable={false}
       className={`flex-col-reverse ${props.background ?? "bg-sheet"}`}
       style={style}
+      onLayout={
+        onFilledChange &&
+        // Layout rounds to whole pixels.
+        ((event) => onFilledChange(event.nativeEvent.layout.height >= maxHeight - 1))
+      }
     >
       {props.children}
     </View>

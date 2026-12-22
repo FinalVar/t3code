@@ -129,7 +129,7 @@ export function ThreadStatusSheet(props: {
   const gt = useGT();
   const { items, sideChats, usage, onClose } = props;
   return (
-    <Sheet title={gt`Status`} onClose={onClose}>
+    <Sheet fullHeight title={gt`Status`} onClose={onClose}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-3 px-4 pb-6 pt-2"

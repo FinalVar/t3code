@@ -83,7 +83,10 @@ git fetch upstream && git merge upstream/main
 - Android 上的抽屉按内容高度弹出，最高到窗口的 90%（`FIT_SHEET_MAX_HEIGHT`）。通用 `Sheet` 用
   `detents="fitToContents"`；路由抽屉在 `Stack.tsx` 加 `androidFit: true`，屏幕外层换成
   `FitSheetFrame`，里面的 ScrollView 用 `fitSheetScrollClassName`（不能是 `flex-1`，否则高度为 0），
-  LegendList 用 `useFitSheetList()` 按内容量高度。上游新增或改动抽屉时照这个改。不改的：带搜索框的
+  LegendList 用 `useFitSheetList()` 按内容量高度。内容会超过 90% 的抽屉，滚动区要写
+  `nestedScrollEnabled`，否则往下拉不会滚回顶部，而是直接收起抽屉。「状态」面板不写它，用 `Sheet fullHeight`：
+  内容够多时顶到状态栏下并锁住（原生 `T3SheetDragModule.kt`），下拉只滚内容，侧滑返回或点左上角箭头才收起；
+  没顶满时按在哪里下拉都能收起（写了 `nestedScrollEnabled` 就只剩标题栏能拉）。上游新增或改动抽屉时照这个改。不改的：带搜索框的
   审阅人选择、添加环境表单、文件/Git 检查器（按内容会随输入跳动或本身是浏览器）。
 - 原生模块 `modules/t3-liquid-glass`：液态玻璃、按压效果、后台保活服务、自更新。
 - 设置：外观 → 液态玻璃（完整 / 减弱 / 关闭）；对话 → 触感反馈（Android 默认关）；
@@ -101,5 +104,6 @@ git fetch upstream && git merge upstream/main
 - 聊天页只留正文、输入框和要用户马上处理的东西（审批、提问、断线、报错、排队消息）。其余状态都进
   「状态」面板（`ThreadStatusSheet`，点标题打开）：后台任务、智能体、侧聊、浏览器、设备、目标、访客链接、
   暂缓/归档、上下文和额度。标题旁的小圆点表示有东西在跑，橙色表示在等用户。上游新加的状态条照此收进去。
-- 侧聊在状态面板里逐条列出，点一条就进那条。侧聊页只显示自己的消息，不重复主对话的正文
+- 侧聊在状态面板里逐条列出，点一条就进那条。新的在前，等用户处理的排最前；超过 4 条时只列 3 条，其余收成
+  一行，点了就地展开（`side-chat-list.ts`）。侧聊页只显示自己的消息，不重复主对话的正文
   （`side-chat-rows.ts`）。

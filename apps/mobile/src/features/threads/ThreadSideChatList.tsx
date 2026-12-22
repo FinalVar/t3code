@@ -1,6 +1,7 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { T, useGT } from "gt-react-native";
+import { part, plural, T, useGT } from "gt-react-native";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -8,11 +9,13 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { listedSideChats } from "./side-chat-list";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
 /**
  * Fork: the thread's side chats, listed in Android's Status panel. A tap opens the side chat itself,
- * with no stop at a row of chips on the thread; a long press deletes one.
+ * with no stop at a row of chips on the thread; a long press deletes one. A long list folds, so the
+ * panel stays about as tall however many there are; the last row unfolds it in place.
  */
 export function ThreadSideChatList(props: {
   readonly sideChats: ReadonlyArray<EnvironmentThreadShell>;
@@ -21,6 +24,8 @@ export function ThreadSideChatList(props: {
   const openLinkedThread = useOpenLinkedThread();
   const { confirmDeleteThread } = useThreadListActions();
   const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const { listed, folded } = listedSideChats(props.sideChats, expanded);
   return (
     <View className="overflow-hidden rounded-2xl border-continuous bg-card">
       <View className="flex-row items-center gap-3 px-4 pb-1 pt-3">
@@ -33,7 +38,7 @@ export function ThreadSideChatList(props: {
           <T>Side chats</T>
         </Text>
       </View>
-      {props.sideChats.map((sideChat, index) => {
+      {listed.map((sideChat, index) => {
         const needs = resolveThreadRequest(sideChat);
         return (
           <Menu
@@ -97,6 +102,19 @@ export function ThreadSideChatList(props: {
           </Menu>
         );
       })}
+      {folded > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          className="min-h-12 flex-row items-center gap-3 border-t border-border-subtle px-4 active:opacity-70"
+          onPress={() => setExpanded(true)}
+        >
+          <Text className="flex-1 text-base text-foreground-muted">
+            {gt`${plural({ count: folded }, { one: part`Show ${{ count: folded }} more`, other: part`Show ${{ count: folded }} more` })}`}
+          </Text>
+          <SymbolView name="chevron.down" size={12} tintColorClassName="accent-foreground-muted" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
