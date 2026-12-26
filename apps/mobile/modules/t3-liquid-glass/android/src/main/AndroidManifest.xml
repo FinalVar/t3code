@@ -14,5 +14,12 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Maintain persistent WebSocket connections to remote developer servers" />
     </service>
+    <!-- Reopens the app after React Native failed; its own process outlives the failed one. -->
+    <activity
+      android:name=".T3RestartActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:process=":restart"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
   </application>
 </manifest>

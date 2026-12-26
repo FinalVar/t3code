@@ -95,6 +95,10 @@ git fetch upstream && git merge upstream/main
 - 液态玻璃的取景层里一旦有 WebView，就整层只画一次（`T3GlassTargetModule.kt` 的 `drawsOnce`），页面和
   玻璃共用结果。否则 WebView 一帧被画好几遍，RenderThread 会在它的 Vulkan 绘制里崩掉或死锁。不要改成给
   WebView 单独加硬件图层：对话里的 HTML 卡片滚进屏幕后会一直空白。
+- 整个应用变成一片空白、点不动（`T3ReactHostPackage.kt`）：RN 0.88 会提前创建视图，主线程忙时会弄丢刚挂载就被压平的视图，
+  之后移除它就抛 `Unable to find parentView for tag`；Expo 又把异常吞掉，进程活着但界面没了。所以关掉了视图预创建，
+  并在 React 出致命错误时写下 `files/react-native-failure.txt` 再重开应用（60 秒内再出错就直接崩溃，不循环重启）。
+  升到 RN 0.89 后去掉 `ViewPreallocationOff`，重开应用那部分留着。
 - 原地显示的图片用 `useImageAssetUrl`（断线后保留已显示的图），不要用 `useAssetUrl`（断线即清空）。
 - 图片最近一次签名的地址和文件版本存在手机数据库里（`state/rememberedAssetUrls.ts`，每个环境留最近 1000 条）。
   打开对话时还没连上，就靠它从图片缓存里直接显示；缓存里没有的仍等环境签新地址。
