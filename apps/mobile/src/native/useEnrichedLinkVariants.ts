@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import { appLinkIcon } from "@t3tools/client-runtime/app-links";
+import { assetEnvironment } from "../state/assets";
 import { modelChipIcon } from "../lib/contextChipIconSource";
 import { useMemo } from "react";
 import {
@@ -6,7 +9,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { Image, Platform } from "react-native";
 import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markdown";
-import type { ComposerContextRecord } from "@t3tools/contracts";
+import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import type { MessageResolver } from "../i18n/messages";
 import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
@@ -68,7 +71,11 @@ export function withChipIcon(
 
 function presentation(
   url: string,
-  props: Pick<SelectableMarkdownTextProps, "linkCustomization" | "skills" | "models" | "textStyle">,
+  appIcon: string | undefined,
+  props: Pick<
+    SelectableMarkdownTextProps,
+    "linkCustomization" | "skills" | "models" | "textStyle" | "localFileLinks"
+  >,
 ): MarkdownLinkCustomization | undefined {
   const custom = props.linkCustomization?.(url);
   if (custom) return custom;
@@ -101,7 +108,14 @@ function presentation(
     };
   }
   const link = resolveMarkdownLinkPresentation(url);
-  if (link.kind === "file")
+  if (link.kind === "file" && props.localFileLinks !== false) {
+    if (appLinkIcon(link.path)) {
+      return {
+        color: props.textStyle.fileTextColor,
+        icon: appIcon ? { uri: appIcon } : CONTEXT_CHIP_ICON_SOURCES["app-window"],
+        ...(appIcon ? {} : { iconTintColor: props.textStyle.fileTextColor }),
+      };
+    }
     return {
       // Android: keep file links as wrappable inline-icon text so long filenames never clip past
       // the screen edge or break Yoga height measurement as unbreakable ReplacementSpan pills.
@@ -109,6 +123,7 @@ function presentation(
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
+  }
   const icon = link.kind === "external" ? markdownLinkIcon(link.host) : null;
   return icon
     ? {
@@ -124,7 +139,17 @@ export function useEnrichedLinkVariants(
   props: SelectableMarkdownTextProps,
   fileHrefs: ReadonlySet<string>,
 ) {
-  const { linkCustomization, skills, models, textStyle, fileEmbedLabel } = props;
+  const {
+    linkCustomization,
+    skills,
+    models,
+    textStyle,
+    fileEmbedLabel,
+    localFileLinks = true,
+  } = props;
+  const appIcons = useAtomValue(
+    assetEnvironment.appLinkIcons(localFileLinks ? props.appLinkContext : undefined, urls),
+  );
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
   const links = useMemo(() => {
@@ -132,17 +157,36 @@ export function useEnrichedLinkVariants(
     for (const url of urls) {
       if (byUrl.has(url)) continue;
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
+      const link = label ? resolveMarkdownLinkPresentation(url) : null;
       const value = label
         ? {
             label: Platform.OS === "android" ? undefined : label,
             color: textStyle.fileTextColor,
-            icon: markdownFileIconSource(resolveMarkdownFileIcon(label)),
+            icon: markdownFileIconSource(
+              link?.kind === "file" ? link.icon : resolveMarkdownFileIcon(label),
+            ),
           }
-        : presentation(url, { linkCustomization, skills, models, textStyle });
+        : presentation(url, appIcons.get(url), {
+            linkCustomization,
+            skills,
+            models,
+            textStyle,
+            localFileLinks,
+          });
       if (value) byUrl.set(url, value);
     }
     return byUrl;
-  }, [urls, linkCustomization, skills, models, textStyle, fileHrefs, fileEmbedLabel]);
+  }, [
+    urls,
+    appIcons,
+    linkCustomization,
+    skills,
+    models,
+    textStyle,
+    fileHrefs,
+    fileEmbedLabel,
+    localFileLinks,
+  ]);
   const chipForegrounds = useMemo(
     () =>
       new Map(

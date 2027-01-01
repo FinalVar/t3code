@@ -2,14 +2,18 @@ import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
-import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  makeBackgroundWorkTurnItemsSelector,
+  presentPendingBackgroundWork,
+} from "@t3tools/client-runtime/state/thread-execution";
 import {
   subagentThreadTarget,
   type SubagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId, ThreadPullRequestLink } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,
@@ -28,7 +32,8 @@ import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useChildThreadInputs } from "../../state/entities";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import { environmentThreadShells } from "../../state/threads";
+import { useThreadStructureValue } from "../../state/use-thread-detail";
 import { PullRequestDiffStats } from "../pull-requests/PullRequestPresentation";
 import { pullRequestListReviewStatus } from "../pull-requests/pullRequestList";
 import {
@@ -45,8 +50,14 @@ import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 import { FitSheetFrame } from "../../components/ui/FitSheet";
 import { fitSheetScrollClassName } from "../../components/ui/FitSheet.types";
 
-function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
-  const elapsed = useSubagentElapsed(subagent, true);
+function AgentElapsed({
+  environmentId,
+  subagent,
+}: {
+  environmentId: EnvironmentId;
+  subagent: Parameters<typeof useSubagentElapsed>[1];
+}) {
+  const elapsed = useSubagentElapsed(environmentId, subagent, true);
   return elapsed ? (
     <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
   ) : null;
@@ -63,9 +74,11 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const target = route.params;
   const threadRef = scopeThreadRef(target.environmentId, target.threadId);
   const thread = useAtomValue(environmentThreadShells.threadShellAtom(threadRef));
-  const detail = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
   const pendingTasks = thread?.pendingBackgroundTasks ?? [];
-  const turnItems = detail?.projection.turnItems ?? [];
+  const turnItems = useThreadStructureValue(
+    threadRef,
+    makeBackgroundWorkTurnItemsSelector(pendingTasks),
+  );
   const presentation = presentPendingBackgroundWork(pendingTasks, m);
   const requests = useChildThreadInputs(threadRef);
   const streams = useCommandOutputStreaming(target.environmentId);
@@ -192,7 +205,9 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                         {status}
                       </Text>
                     ) : null}
-                    {agent?.startedAt ? <AgentElapsed subagent={agent} /> : null}
+                      {agent?.startedAt ? (
+                        <AgentElapsed environmentId={target.environmentId} subagent={agent} />
+                      ) : null}
                   </View>
                   {progress && progress !== title ? (
                     <Text numberOfLines={1} className="text-xs text-foreground-muted">
@@ -212,7 +227,9 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
               const title =
                 command && (!pending?.description || command === item.label) ? null : item.label;
               const showHeader = !!title || item.needsUserAction;
-              const elapsed = execution?.startedAt ? <AgentElapsed subagent={execution} /> : null;
+                const elapsed = execution?.startedAt ? (
+                  <AgentElapsed environmentId={target.environmentId} subagent={execution} />
+                ) : null;
               const actionLabel =
                 title ?? gt({ context: "noun, a running shell command" })`Command`;
               return (

@@ -41,6 +41,7 @@ export function FloatingScreen({
   enabled = true,
   scrollTopGap = FLOATING_SCREEN_TOP_GAP,
   insetHorizontal,
+  avoidsKeyboard,
   onContentLayout,
 }: FloatingScreenProps) {
   const inFormSheet = use(RoutedFormSheetContext);
@@ -54,7 +55,7 @@ export function FloatingScreen({
         {header}
         <ScreenContent
           surface={surface}
-          insetHorizontal={insetHorizontal}
+          insetHorizontal={insetHorizontal} avoidsKeyboard={avoidsKeyboard}
           onLayout={onContentLayout}
         >
           {children}
@@ -72,7 +73,7 @@ export function FloatingScreen({
             <LiquidGlassTarget style={{ flex: 1 }}>
               <ScreenContent
                 surface={surface}
-                insetHorizontal={insetHorizontal}
+                insetHorizontal={insetHorizontal} avoidsKeyboard={avoidsKeyboard}
                 onLayout={onContentLayout}
               >
                 {children}

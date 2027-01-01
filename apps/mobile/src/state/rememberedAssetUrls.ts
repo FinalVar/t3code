@@ -1,9 +1,10 @@
 import type { AssetUrlState as SharedAssetUrlState } from "@t3tools/client-runtime/state/assets";
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { assetImageCacheKey } from "../lib/assetImageSource";
 import type * as MobileDatabase from "../persistence/mobile-database";

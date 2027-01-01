@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -124,7 +124,7 @@ export function ThreadStatusSheet(props: {
   const gt = useGT();
   const { items, sideChats, usage, onClose } = props;
   return (
-    <Sheet fullHeight title={gt`Status`} onClose={onClose}>
+    <Sheet growsToStatusBar title={gt`Status`} onClose={onClose}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-3 px-4 pb-6 pt-2"

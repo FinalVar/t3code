@@ -8,11 +8,12 @@ import {
   ThreadHistoryController,
 } from "@t3tools/client-runtime/state/threads";
 import * as Layer from "effect/Layer";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { FoundationHotModule } from "../lib/foundation-fast-refresh";
 import { hotSwappableAtomRuntime } from "../lib/hot-swappable-atom-runtime";
 import * as Runtime from "../lib/runtime";
+import * as NativeWebSocket from "../native/nativeWebSocket";
 import { appAtomRegistry } from "../state/atom-registry";
 import * as BackgroundActivity from "./background-activity";
 import * as ConnectionPlatform from "./platform";
@@ -57,14 +58,16 @@ const layerProvidedClientConnection = layerClientState.pipe(
   Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
-      // Fork: responsive route racing gives preferred direct/LAN routes a 500ms head start before
-      // falling back to Tailscale/relay instead of stalling 2.5s on unreachable saved routes.
-      routeOrder: "responsive",
+      // Android stops the timers that a route race needs while the app is closed.
+      routeOrder: Platform.OS === "android" ? "responsive-in-foreground" : "responsive",
       ...serverConfigOptions,
-      // Halves idle pings. The timeout is checked on ping ticks, after an unanswered ping
-      // and 15 s with no frame: within 25 s of the last frame (20 s at the 5 s default),
-      // and a host stalled for 10 s can lose the socket (15 s at the default).
+      skipConnectedStatusChecks: true,
+      // Bearer pairings keep tickets: they connect today through proxies that drop upgrade headers.
+      ...(NativeWebSocket.supportsHeaders ? { directWebSocketHeaders: "dpop" as const } : {}),
+      // Halves idle pings.
       pingInterval: "10 seconds",
+      // The default 15 s leaves a ping 5 s for its reply, too short on a weak mobile signal.
+      pingTimeout: "20 seconds",
     }),
   ),
   Layer.provideMerge(

@@ -24,6 +24,7 @@ export function FloatingScreen({
   surface = "sheet",
   className,
   insetHorizontal,
+  avoidsKeyboard,
   onContentLayout,
 }: FloatingScreenProps) {
   return (
@@ -32,7 +33,7 @@ export function FloatingScreen({
       className={cn("flex-1", className ?? ROOT_SURFACE_CLASS_NAMES[surface])}
     >
       {header}
-      <ScreenContent surface={surface} insetHorizontal={insetHorizontal} onLayout={onContentLayout}>
+      <ScreenContent surface={surface} insetHorizontal={insetHorizontal} avoidsKeyboard={avoidsKeyboard} onLayout={onContentLayout}>
         {children}
       </ScreenContent>
       {overlay}

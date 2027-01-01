@@ -1,6 +1,6 @@
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform, View } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";

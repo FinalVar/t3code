@@ -3,7 +3,7 @@ import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
 import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { AppBar } from "../../../components/ui/AppBar";
@@ -11,6 +11,7 @@ import { FloatingScreen } from "../../../components/ui/FloatingScreen";
 import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
+import { holdLaunchSplashForHomeRows } from "../../home/home-launch-splash";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
@@ -33,7 +34,12 @@ const TABS: readonly WorkspaceTab[] = NAVIGATION_TAB_ORDER;
 // Phones show only the thread list: no tab bar, Settings opens from the brand title.
 const PHONE_TABS: readonly WorkspaceTab[] = ["threads"];
 
+// The cached shells can be read before Home renders, and the splash must not hide in between.
+const releaseLaunchSplash = holdLaunchSplashForHomeRows();
+
 export function WorkspaceRootScreen() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets go of the native splash after the children's layout effects, where a list with rows takes its own hold
+  useLayoutEffect(releaseLaunchSplash, []);
   return usePaneRole() === "sidebar" ? <AndroidWorkspaceSidebar /> : <WorkspaceRoot />;
 }
 

@@ -2,6 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { ReactNode } from "react";
 
 import { AppBar } from "../../components/ui/AppBar";
+import { KeyboardPaddedBody } from "../../components/ui/KeyboardPaddedBody";
 import type { AppBarSearch } from "../../components/ui/AppBar.types";
 import { FloatingScreen, useFloatingScreenInset } from "../../components/ui/FloatingScreen";
 import { useSearchToolbarInset, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
@@ -45,6 +46,7 @@ export function PullRequestSearchSheet(props: {
           search={search}
         />
       }
+      avoidsKeyboard
     >
       {props.children({
         paddingTop: 16 + androidBarInset,

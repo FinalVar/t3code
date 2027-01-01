@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 
 type RowOrigin = Pick<OrchestrationV2ThreadProjection["visibleTurnItems"][number], "visibility">;
 

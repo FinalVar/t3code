@@ -24,6 +24,8 @@ export interface FloatingScreenProps {
   readonly enabled?: boolean;
   readonly scrollTopGap?: number;
   readonly insetHorizontal?: boolean;
+  /** Shrinks the body above the keyboard, for a screen with a search field. */
+  readonly avoidsKeyboard?: boolean;
   readonly onContentLayout?: (event: LayoutChangeEvent) => void;
 }
 

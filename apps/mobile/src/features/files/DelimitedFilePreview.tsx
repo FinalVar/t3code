@@ -5,6 +5,7 @@ import type { parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 import { FilePreviewNotice } from "./FilePreviewFeedback";
 
 export function DelimitedFilePreview(props: {
@@ -14,13 +15,15 @@ export function DelimitedFilePreview(props: {
   const gt = useGT();
   const contentTopInset = useContentTopInset();
   const topInset = props.headerInsetTop ?? contentTopInset;
+  const bottomInset = useUnadjustedBottomInset();
   return (
     <NativeScrollView
       className="flex-1"
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={
-        Platform.OS === "android" && topInset > 0 ? { paddingTop: topInset } : undefined
-      }
+      contentContainerStyle={{
+        paddingTop: Platform.OS === "android" ? topInset : 0,
+        paddingBottom: bottomInset,
+      }}
     >
       {props.table.truncated ? (
         <FilePreviewNotice>

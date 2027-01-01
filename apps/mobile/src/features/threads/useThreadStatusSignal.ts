@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { splitPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
-import { EnvironmentId, type ServerConfig, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";

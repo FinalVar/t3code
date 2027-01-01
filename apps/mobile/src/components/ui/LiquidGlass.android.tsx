@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Hct } from "@material/material-color-utilities";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { requireNativeView } from "expo";
 import {
   createContext,

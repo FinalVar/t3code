@@ -1,5 +1,5 @@
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, mSource, msg, part, plural, type M } from "gt-react-native";
 import { AppState } from "react-native";
 

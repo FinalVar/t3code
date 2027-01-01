@@ -1,5 +1,5 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";

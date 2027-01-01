@@ -1,16 +1,14 @@
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
+import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
 import { vcsActionLabelText } from "@t3tools/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import {
-  AuthFilesystemReadScope,
-  AuthSourceControlWriteScope,
-  type ModelSelection,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type {
   EnvironmentProject,
@@ -121,7 +119,7 @@ export function DraftThreadHeader(props: {
           if (!canWriteGit || !props.cwd) return;
           const result = await pull({ environmentId, input: { cwd: props.cwd } });
           if (AsyncResult.isFailure(result))
-            Dialog.alert(gt`Could not pull`, String(Cause.squash(result.cause)));
+            Dialog.alert(gt`Could not pull`, atomCommandFailureMessage(result, messages));
         },
         onRunAction: async (input) => {
           if (!canWriteGit || !props.cwd) return null;
@@ -131,7 +129,7 @@ export function DraftThreadHeader(props: {
             actionId: uuidv4(),
           });
           if (AsyncResult.isFailure(result)) {
-            Dialog.alert(gt`Git action failed`, String(Cause.squash(result.cause)));
+            Dialog.alert(gt`Git action failed`, atomCommandFailureMessage(result, messages));
             return null;
           }
           return result.value;

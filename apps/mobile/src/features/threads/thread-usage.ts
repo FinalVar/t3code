@@ -1,5 +1,5 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import type { ServerProviderUsageWindow, UsageLimitsReport } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow, UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 
 const LIMIT_KINDS = ["session", "weekly", "monthly"] as const;
 type LimitKind = (typeof LIMIT_KINDS)[number];
