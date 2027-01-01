@@ -164,20 +164,25 @@ function AppSettingsSection() {
                 : null;
 
   const versionRow = (
-    <View className="gap-2 p-4">
-      <View className="flex-row items-center gap-4">
-        <SymbolView
-          name={forkSelfUpdate ? "arrow.down.circle" : "info.circle"}
-          size={22}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="regular"
-        />
-        <Text className="flex-1 text-lg text-foreground">
+    // Fork: laid out like the SettingsRows above it (see ListRowLayout).
+    <View className="min-h-14 justify-center gap-2 px-4 py-3">
+      <View className="flex-row items-center gap-3">
+        <View className="size-6 items-center justify-center">
+          <SymbolView
+            name={forkSelfUpdate ? "arrow.down.circle" : "info.circle"}
+            size={24}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+            weight="regular"
+          />
+        </View>
+        <Text textRole="body" className="flex-1 text-foreground">
           {forkSelfUpdate ? <T>Updates</T> : <T>Version</T>}
         </Text>
         <View className="items-end">
-          <Text className="text-base text-foreground-muted">{versionLabel}</Text>
+          <Text textRole="footnote" className="text-foreground-muted">
+            {versionLabel}
+          </Text>
           {statusLabel ? (
             <Text className="text-xs tabular-nums text-foreground-muted/70">{statusLabel}</Text>
           ) : null}
@@ -204,11 +209,13 @@ function AppSettingsSection() {
           onPress={openStorePage}
         />
       )}
-      <SettingsRow
-        icon="star"
-        label={gt`Rate T3 Code`}
-        onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
-      />
+      {forkSelfUpdate ? null : (
+        <SettingsRow
+          icon="star"
+          label={gt`Rate T3 Code`}
+          onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
+        />
+      )}
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow

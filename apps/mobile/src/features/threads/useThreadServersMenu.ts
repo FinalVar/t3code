@@ -19,10 +19,8 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export function useThreadServersMenu(
-  target: ScopedThreadRef,
-  enabled: boolean,
-): AppBarMenuItem | null {
+/** The local servers a thread left running, and how to stop one. */
+export function useThreadServers(target: ScopedThreadRef, enabled: boolean) {
   const gt = useGT();
   const messages = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(target.environmentId));
@@ -61,18 +59,31 @@ export function useThreadServersMenu(
     }
   };
 
+  return servers.map((server) => ({
+    server,
+    disabled: !canStop || server.pid === null || stoppingKey !== null,
+    stop: () => void stop(server),
+  }));
+}
+
+export function useThreadServersMenu(
+  target: ScopedThreadRef,
+  enabled: boolean,
+): AppBarMenuItem | null {
+  const gt = useGT();
+  const servers = useThreadServers(target, enabled);
   if (servers.length === 0) return null;
   return {
     id: "thread-servers",
     inline: true,
-    items: servers.map((server) => ({
+    items: servers.map(({ server, disabled, stop }) => ({
       id: `stop-server-${server.pid}:${server.port}`,
       title: gt`Stop localhost:${{ port: server.port }}`,
       subtitle: server.processName ?? undefined,
       icon: "stop.fill",
       destructive: true,
-      disabled: !canStop || server.pid === null || stoppingKey !== null,
-      onPress: () => void stop(server),
+      disabled,
+      onPress: stop,
     })),
   };
 }

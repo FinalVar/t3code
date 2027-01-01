@@ -11,7 +11,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import { splitMarkdown, withMarkdownDefinitions } from "@t3tools/shared/markdownChunks";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RefreshControl } from "../../components/ui/RefreshControl";
-import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
+import { useContentTopInset, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";

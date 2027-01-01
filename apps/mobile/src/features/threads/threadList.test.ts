@@ -43,17 +43,24 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
 import {
-  buildThreadListItems,
+  buildThreadListItems as buildSharedThreadListItems,
   buildThreadListRowItems,
   getThreadListOrderedSection,
   layoutThreadListRowMenuActions,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   resolveThreadListWokeAt,
-  sortActiveThreadsForList,
   threadListRowsAreEqual,
   threadHasUnseenCompletion,
 } from "@t3tools/client-runtime/state/thread-list";
+import { sortActiveThreadsForList } from "./sortActiveThreadsForList";
+
+/** Fork: as the app builds its list, with Active sorting itself. */
+const buildThreadListItems: typeof buildSharedThreadListItems = (input) =>
+  buildSharedThreadListItems({
+    sortActive: (threads) => sortActiveThreadsForList(threads, input.isWorking),
+    ...input,
+  });
 
 const environmentId = EnvironmentId.make("environment-1");
 const decodeThreadShell = Schema.decodeUnknownSync(OrchestrationV2ThreadShell);

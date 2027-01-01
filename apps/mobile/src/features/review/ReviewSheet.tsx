@@ -908,15 +908,16 @@ export function ReviewSheet(props: ReviewSheetProps) {
             title={headerTitleText}
             subtitle={headerSubtitle}
             androidSubtitle={androidHeaderSubtitle}
-        selectedThreadCwd={gitRepository === null ? gitCwd : null}
-        gitChoices={gitChoices}
-        onSelectGitRepository={(path) => {
-          commentSelection.clearSelection();
-          setGitRepositoryPath(path);
-          if (!activeSection || activeSection.kind === "turn") selectSection("git:working-tree");
-        }}
+            selectedThreadCwd={gitRepository === null ? gitCwd : null}
+            gitChoices={gitChoices}
+            onSelectGitRepository={(path) => {
+              commentSelection.clearSelection();
+              setGitRepositoryPath(path);
+              if (!activeSection || activeSection.kind === "turn")
+                selectSection("git:working-tree");
+            }}
             sectionMenu={sectionMenu}
-        selectedSection={activeSection}
+            selectedSection={activeSection}
             showSectionToolbar={showSectionToolbar}
             showChangedFilesToggle={showChangedFilesToggle}
             selectedRepositoryKey={selectedRepository?.key ?? null}

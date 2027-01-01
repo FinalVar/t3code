@@ -851,6 +851,10 @@ function ThreadRouteContent(
     selectedThreadDetailRef,
     selectHasDeferredTurnWork,
   );
+  const sideChatLoaded = useQuietVisibleTurnItemsValue(
+    selectedThread?.lineage.sideChat === true ? selectedThreadDetailRef : null,
+    sideChatStartLoaded,
+  );
   const historyControls = (() => {
     const history = detailHistory;
     if (!selectedThread) {
@@ -858,11 +862,7 @@ function ThreadRouteContent(
     }
     const gaps = history.gaps ?? [];
     const hasMoreHistory =
-      history.hasMoreHistory &&
-      !(
-        selectedThread.lineage.sideChat === true &&
-        sideChatStartLoaded(selectedThreadDetail?.visibleTurnItems ?? [])
-      );
+      history.hasMoreHistory && !(selectedThread.lineage.sideChat === true && sideChatLoaded);
     if (!hasMoreHistory && history.error === null && gaps.length === 0 && !hasDeferredTurnWork) {
       return undefined;
     }

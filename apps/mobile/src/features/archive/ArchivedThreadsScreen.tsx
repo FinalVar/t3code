@@ -40,6 +40,7 @@ export interface ArchivedThreadsHeaderEnvironment {
 
 function buildArchivedThreadsMenus(
   gt: ReturnType<typeof useGT>,
+  symbolOf: ReturnType<typeof useEnvironmentSymbol>,
   props: {
     readonly environments: ReadonlyArray<ArchivedThreadsHeaderEnvironment>;
     readonly selectedEnvironmentId: EnvironmentId | null;
@@ -70,7 +71,7 @@ function buildArchivedThreadsMenus(
             ...props.environments.map((environment) => ({
               id: `environment:${environment.environmentId}`,
               title: environment.label,
-                  icon: symbolOf(environment.environmentId),
+              icon: symbolOf(environment.environmentId),
               selected: props.selectedEnvironmentId === environment.environmentId,
               onPress: () => props.onEnvironmentChange(environment.environmentId),
             })),
@@ -397,6 +398,7 @@ export function ArchivedThreadsScreen(props: {
 
   const { width } = useWindowDimensions();
   const barOverlap = useSettingsBarOverlap();
+  const symbolOf = useEnvironmentSymbol();
 
   return (
     <SettingsScreen
@@ -409,8 +411,7 @@ export function ArchivedThreadsScreen(props: {
         mode: listSearchMode,
         compactToolbar: width < 700,
       }}
-      menus={buildArchivedThreadsMenus(gt, props)}
-      avoidsKeyboard
+      menus={buildArchivedThreadsMenus(gt, symbolOf, props)}
     >
       <GestureDetector gesture={archiveScrollGesture}>
         <LegendList

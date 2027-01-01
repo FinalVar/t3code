@@ -34,7 +34,7 @@ import { cn } from "../../lib/cn";
 import { deriveTwoLineRowHeight } from "../../lib/layout";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
-import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsScreen, useSettingsBarOverlap } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 
 type Place = RowPlace<ListedModel>;
@@ -117,7 +117,9 @@ export function ProviderModelList(props: {
       }
     : undefined;
   const paddingBottom = useSearchListBottomInset(search);
-  const barOverlap = useBarOverlap();
+  // Fork: Android floats the bar over this list, outside which the iOS overlap reads 0.
+  const floatingOverlap = useSettingsBarOverlap();
+  const barOverlap = Math.max(useBarOverlap(), floatingOverlap);
   const { appearance } = useAppearancePreferences();
   const { fontScale } = useWindowDimensions();
   const rowHeight = deriveTwoLineRowHeight({ baseFontSize: appearance.baseFontSize, fontScale });
@@ -227,7 +229,7 @@ export function ProviderModelList(props: {
           renderScrollComponent={NativeScrollView}
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingTop: 16, paddingBottom }}
+          contentContainerStyle={{ paddingTop: 16 + floatingOverlap, paddingBottom }}
           data={items}
           extraData={{ listing, canHide, canStar, customModels, drag, dragged, rowHeight }}
           estimatedItemSize={rowHeight}

@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 
-import { assetImageCacheKey } from "../lib/assetImageSource";
+import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
 import type * as MobileDatabase from "../persistence/mobile-database";
 
 type SignedAssetUrl = Extract<SharedAssetUrlState, { readonly _tag: "Success" }>;

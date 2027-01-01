@@ -1210,30 +1210,30 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                         {/* UIKit draws the tapped control's glass lens outside the hidden
                               tab's opacity, so only the visible tab mounts the control. */}
                         {Platform.OS !== "ios" || section === tab ? (
-                            // UIKit sends nothing for a tap on the selected tab, which is a pick too.
-                            <View onTouchStart={() => selectSection(section)}>
-                          <SegmentedControl
-                            options={[
-                              { value: "overview", label: gt`Overview` },
-                              ...(artifacts
-                                ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
-                                : []),
-                              ...(guidesEnabled
-                                ? [
-                                    {
-                                      value: "guide" as const,
-                                      label: gt({ context: "review guide tab" })`Guide`,
-                                    },
-                                  ]
-                                : []),
-                              { value: "activity", label: gt`Activity` },
-                            ]}
-                            selected={section}
-                            onSelect={selectSection}
-                            role="tab"
-                            size="compact"
-                          />
-                            </View>
+                          // UIKit sends nothing for a tap on the selected tab, which is a pick too.
+                          <View onTouchStart={() => selectSection(section)}>
+                            <SegmentedControl
+                              options={[
+                                { value: "overview", label: gt`Overview` },
+                                ...(artifacts
+                                  ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
+                                  : []),
+                                ...(guidesEnabled
+                                  ? [
+                                      {
+                                        value: "guide" as const,
+                                        label: gt({ context: "review guide tab" })`Guide`,
+                                      },
+                                    ]
+                                  : []),
+                                { value: "activity", label: gt`Activity` },
+                              ]}
+                              selected={section}
+                              onSelect={selectSection}
+                              role="tab"
+                              size="compact"
+                            />
+                          </View>
                         ) : (
                           <View style={{ height: 32 }} />
                         )}
@@ -1761,16 +1761,16 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           </View>
         ) : null}
         {NativeDiffView && data.rows.length && !seekingFile ? (
-            <View
-              className="flex-1"
-              collapsable={false}
-              onTouchMove={() => {
-                if (focusIndex >= 0) setFocusShown(true);
-              }}
-            >
+          <View
+            className="flex-1"
+            collapsable={false}
+            onTouchMove={() => {
+              if (focusIndex >= 0) setFocusShown(true);
+            }}
+          >
             <NativeDiffView
               {...pullRequestDiffInitialPosition(targetFile?.id, focusIndex)}
-                {...(focusShown ? { initialRowIndex: -1 } : {})}
+              {...(focusShown ? { initialRowIndex: -1 } : {})}
               nativeViewRef={nativeView}
               refreshing={result.refreshing}
               onPullToRefresh={result.onPullRefresh}
@@ -1795,12 +1795,12 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
               onToggleViewedFile={(event) => {
                 const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
                 if (!file || (!commit && !viewed.canToggle)) return;
-                  setFocusShown(true);
-                  // Unmarking opens a file, also where files start folded.
-                  const opens = startsFolded !== null && viewedIdSet.has(file.id);
-                  setFoldChoices((current) =>
-                    withFileDiffFold(current, file.id, opens ? false : undefined),
-                  );
+                setFocusShown(true);
+                // Unmarking opens a file, also where files start folded.
+                const opens = startsFolded !== null && viewedIdSet.has(file.id);
+                setFoldChoices((current) =>
+                  withFileDiffFold(current, file.id, opens ? false : undefined),
+                );
                 if (commit)
                   setCommitViewedPaths((current) => {
                     const next = new Set(current);
@@ -1834,11 +1834,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                 }
               }}
               onToggleFile={onToggleFile}
-                onVisibleFileChange={(event) => {
-                  const fileId = event.nativeEvent.fileId ?? null;
-                  setVisibleFileId(fileId);
-                  if (Platform.OS === "ios" && fileId !== null) setFocusShown(true);
-                }}
+              onVisibleFileChange={(event) => {
+                const fileId = event.nativeEvent.fileId ?? null;
+                setVisibleFileId(fileId);
+                if (Platform.OS === "ios" && fileId !== null) setFocusShown(true);
+              }}
               appearanceScheme={themeAppearance}
               rowHeight={nativeReviewDiffStyle.rowHeight}
               contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}

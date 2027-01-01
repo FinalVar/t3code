@@ -1313,7 +1313,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         previewFailure={assetPreview._tag === "Failure" ? assetPreview.reason : null}
         onRetryPreview={handleRetryPreview}
         videoSource={videoSource}
-          videoPlayerRef={mediaActions.setVideoPlayer}
+        videoPlayerRef={mediaActions.setVideoPlayer}
         mediaSource={mediaSource}
         resolveVideoUri={assetPreview.refresh}
         fileContents={fileContents}

@@ -498,7 +498,9 @@ function workGroupContentHeight(
 ): number {
   return activities.reduce(
     (total, row) =>
-      total + ((expandedRows[row.id] ? expandedRowHeights.get(row.id) : undefined) ?? rowHeight),
+      total +
+      ((isWorkRowExpanded(expandedRows, row) ? expandedRowHeights.get(row.id) : undefined) ??
+        rowHeight),
     Math.max(0, activities.length - 1) * WORK_ROW_GAP,
   );
 }
@@ -521,7 +523,11 @@ export function joinedWorkGroupHeight(
   rowHeight: number,
   continues = false,
 ): number | undefined {
-  if (!activities.some((row) => expandedRows[row.id] && expandedRowHeights.has(row.id))) {
+  if (
+    !activities.some(
+      (row) => isWorkRowExpanded(expandedRows, row) && expandedRowHeights.has(row.id),
+    )
+  ) {
     return undefined;
   }
   return (
@@ -841,7 +847,7 @@ function ThreadWorkGroupList(props: {
     () =>
       new Map(
         props.activities.flatMap((row, index) => {
-          const height = props.expandedRows[row.id]
+          const height = isWorkRowExpanded(props.expandedRows, row)
             ? props.expandedRowHeights.get(row.id)
             : undefined;
           return height === undefined
@@ -956,7 +962,7 @@ function ThreadWorkGroupList(props: {
       : props.rowSizing.fixedRowHeight + (index < props.activities.length - 1 ? WORK_ROW_GAP : 0);
   const renderItem = ({ item, index }: { item: ThreadFeedActivity; index: number }) => (
     <WorkGroupRow
-      expanded={!!props.expandedRows[item.id]}
+      expanded={isWorkRowExpanded(props.expandedRows, item)}
       initialHeight={heightsFixed ? initialHeights.get(item.id) : undefined}
       onGrow={(size) => listRef.current?.setItemSize(item.id, size)}
     >
@@ -979,7 +985,9 @@ function ThreadWorkGroupList(props: {
         showImmediately={
           initialScrollIndex === undefined &&
           props.rowSizing.fixedRowHeight !== undefined &&
-          !props.activities.some((row) => props.expandedRows[row.id] && !initialHeights.has(row.id))
+          !props.activities.some(
+            (row) => isWorkRowExpanded(props.expandedRows, row) && !initialHeights.has(row.id),
+          )
         }
         getFixedItemSize={getFixedItemSize}
         initialScrollIndex={initialScrollIndex}

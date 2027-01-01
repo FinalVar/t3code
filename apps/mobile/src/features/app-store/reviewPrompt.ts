@@ -5,6 +5,7 @@ import * as StoreReview from "expo-store-review";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { isForkSelfUpdateAvailable } from "../updates/fork-updates";
 
 export const reviewPrompt = createReviewPrompt({
   load: () => {
@@ -17,6 +18,8 @@ export const reviewPrompt = createReviewPrompt({
     void runAtomCommand(appAtomRegistry, saveMobilePreferences, { reviewPrompt: history });
   },
   requestReview: async () => {
+    // Fork: this build is not in a store.
+    if (isForkSelfUpdateAvailable()) return;
     if (await StoreReview.isAvailableAsync()) await StoreReview.requestReview();
   },
 });

@@ -9,7 +9,6 @@ import {
   FloatingScreen,
   useFloatingScreenInset,
 } from "../../../components/ui/FloatingScreen";
-import { ScreenContent as SettingsScreenContent } from "../../../components/ui/ScreenContent";
 import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useCompactWorkspaceTabs } from "../../layout/workspace/useSystemWorkspaceTabBar";
@@ -18,8 +17,6 @@ import {
   ScreenScrollViewBottomInset,
   ScreenScrollViewSurface,
 } from "../../../components/ui/ScreenScrollView";
-
-export { SettingsScreenContent };
 
 /**
  * Android floats a settings page's bar over its content as liquid glass, as iOS does; this is
@@ -66,23 +63,23 @@ export function SettingsScreen(
   const bar = (
     <AppBar
       title={props.title}
-        subtitle={props.subtitle}
+      subtitle={props.subtitle}
       actions={props.actions}
       refresh={props.refresh}
       search={props.search}
       trailing={props.trailing}
       menus={props.menus}
-        confirm={props.confirm}
-        onBack={workspaceRoot || props.onClose ? undefined : back}
-        onClose={props.onClose}
-        closeAccessibilityLabel={props.closeAccessibilityLabel}
+      confirm={props.confirm}
+      onBack={workspaceRoot || props.onClose ? undefined : back}
+      onClose={props.onClose}
+      closeAccessibilityLabel={props.closeAccessibilityLabel}
       guardBack={props.guardBack}
       hideBottomBorder
     />
   );
 
   return (
-    <FloatingScreen surface={surface} header={bar}>
+    <FloatingScreen surface={surface} header={bar} avoidsKeyboard={Boolean(props.search)}>
       <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
         <ScreenScrollViewSurface value={surfaceClassName}>{props.children}</ScreenScrollViewSurface>
       </ScreenScrollViewBottomInset>

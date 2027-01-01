@@ -55,7 +55,8 @@ export function FloatingScreen({
         {header}
         <ScreenContent
           surface={surface}
-          insetHorizontal={insetHorizontal} avoidsKeyboard={avoidsKeyboard}
+          insetHorizontal={insetHorizontal}
+          avoidsKeyboard={avoidsKeyboard}
           onLayout={onContentLayout}
         >
           {children}
@@ -73,7 +74,8 @@ export function FloatingScreen({
             <LiquidGlassTarget style={{ flex: 1 }}>
               <ScreenContent
                 surface={surface}
-                insetHorizontal={insetHorizontal} avoidsKeyboard={avoidsKeyboard}
+                insetHorizontal={insetHorizontal}
+                avoidsKeyboard={avoidsKeyboard}
                 onLayout={onContentLayout}
               >
                 {children}

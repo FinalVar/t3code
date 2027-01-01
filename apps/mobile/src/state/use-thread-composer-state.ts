@@ -183,6 +183,10 @@ const selectRunlessWorkStartedAt = (structure: ThreadStructure | null) =>
 const selectProviderSubagentStatus = (structure: ThreadStructure | null) =>
   structure === null ? null : deriveProviderSubagentStatus(structure);
 
+/** Fork: the rows the usage capsule reads context from, besides the live token counts. */
+const selectCompactionRows = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.filter(({ item }) => item.type === "compaction");
+
 function selectRunCompaction(activeRunId: string | null) {
   return (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) => {
     const compactMessage = rows.findLast(
@@ -552,6 +556,10 @@ export function useThreadComposerState(input: {
     selectedDraft.freshContext === true
       ? null
       : resumeCompactionTokens(modelSelection, "", new Date(nowMinuteMs).toISOString());
+  const compactionRows = useQuietVisibleTurnItemsValue(
+    selectedThreadDetailRef,
+    selectCompactionRows,
+  );
   function summarizeSelectedThreadUsage(
     { projection }: NonNullable<typeof selectedThreadProjection>,
     config: NonNullable<typeof serverConfig>,
@@ -566,7 +574,7 @@ export function useThreadComposerState(input: {
       providerThread,
     );
     return summarizeThreadUsage(
-      deriveLatestContextWindowSnapshot(selectedThreadVisibleTurnItems, liveUsage, providerThread),
+      deriveLatestContextWindowSnapshot(compactionRows, liveUsage, providerThread),
       modelSelection === null
         ? null
         : collectProviderUsageLimits(

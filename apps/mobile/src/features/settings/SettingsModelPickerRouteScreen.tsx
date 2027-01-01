@@ -20,7 +20,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
-import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsScreen, useSettingsBarOverlap } from "./components/SettingsScreen";
 import { useScopedSettingsTargets } from "./useScopedSettingsTargets";
 
 /** Picks the model of one setting, for every environment or checkout the Settings filter selects. */
@@ -30,6 +30,7 @@ export function SettingsModelPickerRouteScreen({
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
+  const barOverlap = useSettingsBarOverlap();
   const { setting } = route.params;
   const { availability, write } = useScopedSettingsTargets();
   const { targets } = availability([setting]);
@@ -44,7 +45,10 @@ export function SettingsModelPickerRouteScreen({
   if (!target) {
     return (
       <SettingsScreen title={gt`Choose a model`}>
-        <Text className="p-5 text-base text-foreground-muted">
+        <Text
+          className="p-5 text-base text-foreground-muted"
+          style={barOverlap > 0 ? { paddingTop: barOverlap + 20 } : undefined}
+        >
           {gt`The environment is not connected.`}
         </Text>
       </SettingsScreen>

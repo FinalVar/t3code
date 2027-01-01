@@ -68,9 +68,14 @@ git fetch upstream && git merge upstream/main
   这种中文标点后紧跟汉字的加粗才能闭合，`_` 仍按 CommonMark）。仓库不允许用 pnpm patch 改这个包。上游换新包时：
   解开新包，套这个 patch（上游已修好就不用），重新打包成 `<新包名>-t3forkN.tgz`（N 每次加一），改
   `apps/mobile/package.json` 和 `pnpm-workspace.yaml` 的 `allowBuilds` 里的文件名，再 `vp i`。
-- 共享包（`packages/*`）尽量不改。fork 的列表排序在 `features/threads/threadList.ts`
-  的 `sortActiveThreadsForList`，不要再去改 client-runtime 的 Active 排序。上游测 Active 手动排序的
-  用例要改成 fork 的规则（Active 按聊天列表排，忽略手动移动），不要删掉。
+- 共享包（`packages/*`）尽量不改。列表排序在 `features/threads/sortActiveThreadsForList.ts`，由
+  `useThreadList` 通过 `buildThreadListItems` 的 `sortActive` 传进 client-runtime（2027-01-02 起上游把列表
+  逻辑搬进了共享包，那里只加了这一个可选参数）。上游测 Active 手动排序的用例要改成 fork 的规则
+  （Active 按聊天列表排，忽略手动移动），不要删掉。
+- 上游删掉了 `@t3tools/contracts` 和 `effect/reactivity` 的总入口，fork 的文件也要从具体模块导入，
+  如 `@t3tools/contracts/baseSchemas`、`effect/reactivity/AsyncResult`。
+- 冲突很多时先用 `git merge -X ignore-all-space` 试算：fork 的 `FloatingScreen` 少一层缩进，默认合并会把整屏
+  都算成冲突。
 - 合并后在 PC 跑 typecheck、lint 和 mobile 测试。上游去掉了各包的 `typecheck` 脚本：在 `apps/mobile`
   和改过的包里跑 `..\..\node_modules\.bin\effect-tsgo tsrs --noEmit`；lint 要套一层
   `node_modules\.bin\effect-tsgo vp lint <文件>`（直接 `vp lint` 会报 Unknown plugin 'effecttsgo'）。
@@ -84,9 +89,10 @@ git fetch upstream && git merge upstream/main
   `detents="fitToContents"`；路由抽屉在 `Stack.tsx` 加 `androidFit: true`，屏幕外层换成
   `FitSheetFrame`，里面的 ScrollView 用 `fitSheetScrollClassName`（不能是 `flex-1`，否则高度为 0），
   LegendList 用 `useFitSheetList()` 按内容量高度。内容会超过 90% 的抽屉，滚动区要写
-  `nestedScrollEnabled`，否则往下拉不会滚回顶部，而是直接收起抽屉。「状态」面板不写它，用 `Sheet fullHeight`：
+  `nestedScrollEnabled`，否则往下拉不会滚回顶部，而是直接收起抽屉。「状态」面板不写它，用 `Sheet growsToStatusBar`：
   内容够多时顶到状态栏下并锁住（原生 `T3SheetDragModule.kt`），下拉只滚内容，侧滑返回或点左上角箭头才收起；
-  没顶满时按在哪里下拉都能收起（写了 `nestedScrollEnabled` 就只剩标题栏能拉）。上游新增或改动抽屉时照这个改。不改的：带搜索框的
+  没顶满时按在哪里下拉都能收起（写了 `nestedScrollEnabled` 就只剩标题栏能拉）。上游的 `fullHeight`、带 `confirm`
+  或 `pages` 的表单抽屉保持上游的固定高度，不按内容缩放。上游新增或改动抽屉时照这个改。不改的：带搜索框的
   审阅人选择、添加环境表单、文件/Git 检查器（按内容会随输入跳动或本身是浏览器）。
 - 原生模块 `modules/t3-liquid-glass`：液态玻璃、按压效果、后台保活服务、自更新。
 - 设置：外观 → 液态玻璃（完整 / 减弱 / 关闭）；对话 → 触感反馈（Android 默认关）；
@@ -108,7 +114,8 @@ git fetch upstream && git merge upstream/main
 - 聊天页只留正文、输入框和要用户马上处理的东西（审批、提问、断线、报错、排队消息），
   以及对话正在等的后台任务：它在正文末尾占一行，结束就消失。其余状态都进「状态」面板（`ThreadStatusSheet`，
   点标题打开）：一直挂着跑的后台任务（如服务）、智能体、侧聊、浏览器、设备、目标、访客链接、
-  暂缓/归档、上下文和额度。标题旁的小圆点表示有东西在跑，橙色表示在等用户。上游新加的状态条照此收进去。
+  对话开着的本地服务（可停止）、暂缓/归档、上下文和额度。标题旁的小圆点表示有东西在跑，橙色表示在等用户。上游新加的状态条照此收进去。
 - 侧聊在状态面板里逐条列出，点一条就进那条。新的在前，等用户处理的排最前；超过 4 条时只列 3 条，其余收成
   一行，点了就地展开（`side-chat-list.ts`）。侧聊页只显示自己的消息，不重复主对话的正文
   （`side-chat-rows.ts`）。
+- 上游的应用商店更新提示、评分弹窗和「评价 T3 Code」在 fork 里关掉（`isForkSelfUpdateAvailable()`）：它们指向官方版。

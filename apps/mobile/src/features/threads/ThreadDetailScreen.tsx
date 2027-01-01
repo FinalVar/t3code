@@ -248,6 +248,7 @@ import {
 } from "./floating-working-status";
 import { ThreadGoalSheet } from "./ThreadGoalSheet";
 import { type ThreadStatusItem, ThreadStatusSheet } from "./ThreadStatusSheet";
+import { useThreadServers } from "./useThreadServersMenu";
 import type { ThreadUsage } from "./thread-usage";
 import { ThreadStatusLine, type ThreadStatusLineModel } from "./thread-context-divider";
 import {
@@ -738,7 +739,6 @@ function ThreadDetailBody(
     Platform.OS === "android" && !workspaceLayout.usesSplitView
       ? undefined
       : props.onOpenAgentsInspector;
-  const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
   const activeAgentCount = useAtomValue(threadActiveAgentCountAtom(props.selectedThreadDetailRef));
   const workflowAgents = useAtomValue(
     props.selectedThreadDetailRef === null
@@ -1001,6 +1001,11 @@ function ThreadDetailBody(
   // The background line shows only while its toggle is on; the user's line always shows.
   const showBackground = props.onCloseBackground !== undefined;
   const statusPanel = props.statusPanel;
+  // Fork: Android's header has no terminal menu, so the panel lists the thread's local servers.
+  const localServers = useThreadServers(
+    { environmentId: props.environmentId, threadId: props.selectedThread.id },
+    statusPanel?.open === true,
+  );
   // Fork: with the Status panel, work the thread waits on closes the feed, as it leaves by itself.
   // Work that only keeps running, such as a server, would stay there, so the panel lists it.
   const showsWaiting = statusPanel !== undefined && background?.waiting === true;
@@ -1222,6 +1227,23 @@ function ThreadDetailBody(
             } as const,
           ]
         : []),
+      ...localServers.map(
+        ({ server, disabled, stop }) =>
+          ({
+            key: `server-${server.pid}:${server.port}`,
+            icon: "server.rack",
+            label: `localhost:${server.port}`,
+            detail: server.processName ?? undefined,
+            actions: [
+              {
+                label: gt({ context: "verb, button" })`Stop`,
+                accessibilityLabel: gt`Stop localhost:${{ port: server.port }}`,
+                disabled,
+                onPress: stop,
+              },
+            ],
+          }) as const,
+      ),
       ...(browserTabCount > 0
         ? [
             {
@@ -1279,9 +1301,11 @@ function ThreadDetailBody(
   const jumpMessageId = useSyncExternalStore(subscribeThreadMessageJump, () =>
     pendingThreadMessageJump(selectedThreadKey),
   );
+  // Fork: a side chat does not show its parent's rows, so a jump to one keeps looking.
+  const isSideChat = props.selectedThread.lineage.sideChat === true;
   const selectJumpMessageInRows = useMemo(
     () => (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
-      rows.some(({ item }) => {
+      (isSideChat ? sideChatOwnRows(rows) : rows).some(({ item }) => {
         if (item.type === "user_message" || item.type === "assistant_message") {
           return item.messageId === jumpMessageId;
         }
@@ -1294,7 +1318,7 @@ function ThreadDetailBody(
                 htmlRenderFromToolItem(item) !== undefined)))
         );
       }),
-    [jumpMessageId],
+    [jumpMessageId, isSideChat],
   );
   const jumpMessageInRows = useQuietVisibleTurnItemsValue(
     jumpMessageId === null ? null : rowsRef,

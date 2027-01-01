@@ -27,7 +27,8 @@
     "48797e5bd0d75dd8": ["Zu viele Anfragen (", ["status"], ")"],
     "84fa0d25693114a4": ["Dienst nicht verfügbar (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Anfrage fehlgeschlagen (", ["status"], ")"],
-    "622915965b1283f1": "Der Dienst hat mit einer Webseite geantwortet"
+    "622915965b1283f1": "Der Dienst hat mit einer Webseite geantwortet",
+    "785d723afe13e35d": "Nach Updates suchen"
   },
   "es": {
     "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
@@ -57,7 +58,8 @@
     "48797e5bd0d75dd8": ["Demasiadas solicitudes (", ["status"], ")"],
     "84fa0d25693114a4": ["Servicio no disponible (", ["status"], ")"],
     "9dd0f083989ac6e0": ["La solicitud falló (", ["status"], ")"],
-    "622915965b1283f1": "El servicio respondió con una página web"
+    "622915965b1283f1": "El servicio respondió con una página web",
+    "785d723afe13e35d": "Buscar actualizaciones"
   },
   "fr": {
     "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
@@ -87,7 +89,8 @@
     "48797e5bd0d75dd8": ["Trop de requêtes (", ["status"], ")"],
     "84fa0d25693114a4": ["Service indisponible (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Échec de la requête (", ["status"], ")"],
-    "622915965b1283f1": "Le service a répondu par une page web"
+    "622915965b1283f1": "Le service a répondu par une page web",
+    "785d723afe13e35d": "Rechercher des mises à jour"
   },
   "ja": {
     "0de2d4bb5d4f4472": ["コンテキスト ", ["percent"]],
@@ -117,7 +120,8 @@
     "48797e5bd0d75dd8": ["リクエストが多すぎます（", ["status"], "）"],
     "84fa0d25693114a4": ["サービスを利用できません（", ["status"], "）"],
     "9dd0f083989ac6e0": ["リクエストに失敗しました（", ["status"], "）"],
-    "622915965b1283f1": "サービスがウェブページを返しました"
+    "622915965b1283f1": "サービスがウェブページを返しました",
+    "785d723afe13e35d": "更新を確認"
   },
   "ko": {
     "0de2d4bb5d4f4472": ["컨텍스트 ", ["percent"]],
@@ -147,7 +151,8 @@
     "48797e5bd0d75dd8": ["요청이 너무 많음 (", ["status"], ")"],
     "84fa0d25693114a4": ["서비스를 사용할 수 없음 (", ["status"], ")"],
     "9dd0f083989ac6e0": ["요청 실패 (", ["status"], ")"],
-    "622915965b1283f1": "서비스가 웹페이지로 응답했습니다"
+    "622915965b1283f1": "서비스가 웹페이지로 응답했습니다",
+    "785d723afe13e35d": "업데이트 확인"
   },
   "pl": {
     "0de2d4bb5d4f4472": ["Kontekst ", ["percent"]],
@@ -177,7 +182,8 @@
     "48797e5bd0d75dd8": ["Zbyt wiele żądań (", ["status"], ")"],
     "84fa0d25693114a4": ["Usługa niedostępna (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Żądanie nie powiodło się (", ["status"], ")"],
-    "622915965b1283f1": "Usługa odpowiedziała stroną internetową"
+    "622915965b1283f1": "Usługa odpowiedziała stroną internetową",
+    "785d723afe13e35d": "Sprawdź aktualizacje"
   },
   "pt-BR": {
     "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
@@ -207,7 +213,8 @@
     "48797e5bd0d75dd8": ["Muitas solicitações (", ["status"], ")"],
     "84fa0d25693114a4": ["Serviço indisponível (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Falha na solicitação (", ["status"], ")"],
-    "622915965b1283f1": "O serviço respondeu com uma página da web"
+    "622915965b1283f1": "O serviço respondeu com uma página da web",
+    "785d723afe13e35d": "Verificar atualizações"
   },
   "ru": {
     "0de2d4bb5d4f4472": ["Контекст ", ["percent"]],
@@ -237,7 +244,8 @@
     "48797e5bd0d75dd8": ["Слишком много запросов (", ["status"], ")"],
     "84fa0d25693114a4": ["Сервис недоступен (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Ошибка запроса (", ["status"], ")"],
-    "622915965b1283f1": "Сервис ответил веб-страницей"
+    "622915965b1283f1": "Сервис ответил веб-страницей",
+    "785d723afe13e35d": "Проверить обновления"
   },
   "sv": {
     "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
@@ -267,7 +275,8 @@
     "48797e5bd0d75dd8": ["För många förfrågningar (", ["status"], ")"],
     "84fa0d25693114a4": ["Tjänsten är inte tillgänglig (", ["status"], ")"],
     "9dd0f083989ac6e0": ["Begäran misslyckades (", ["status"], ")"],
-    "622915965b1283f1": "Tjänsten svarade med en webbsida"
+    "622915965b1283f1": "Tjänsten svarade med en webbsida",
+    "785d723afe13e35d": "Sök efter uppdateringar"
   },
   "zh": {
     "0de2d4bb5d4f4472": ["上下文 ", ["percent"]],
@@ -297,6 +306,7 @@
     "48797e5bd0d75dd8": ["请求太频繁（", ["status"], "）"],
     "84fa0d25693114a4": ["服务暂时不可用（", ["status"], "）"],
     "9dd0f083989ac6e0": ["请求失败（", ["status"], "）"],
-    "622915965b1283f1": "服务返回了一个网页"
+    "622915965b1283f1": "服务返回了一个网页",
+    "785d723afe13e35d": "检查更新"
   }
 }

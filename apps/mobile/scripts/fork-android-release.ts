@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A one-shot release script; synchronous Node APIs keep it small.
 // Builds, signs and (with --publish) releases the fork's Android APK, the same on a PC and in CI.
 // See apps/mobile/FORK.md for the signing setup.
 import * as NodeChildProcess from "node:child_process";

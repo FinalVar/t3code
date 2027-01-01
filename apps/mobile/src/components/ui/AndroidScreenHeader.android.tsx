@@ -284,7 +284,8 @@ export function AndroidScreenHeader(props: {
           height={height}
           leading={navigation}
           title={
-            props.hideFloatingTitle ? null : (
+            // A page that names itself in its content passes an empty title: no empty capsule then.
+            props.hideFloatingTitle || (!props.titleContent && !props.title) ? null : (
               <FloatingBarTitle interactive={props.titleContent !== undefined}>
                 {props.titleContent ?? <FloatingBarTitleText title={props.title} />}
               </FloatingBarTitle>

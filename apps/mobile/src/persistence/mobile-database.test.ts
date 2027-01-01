@@ -331,8 +331,7 @@ describe("offline pull request cache", () => {
 
   it.effect("keeps the newest thousand signed image URLs of each environment", () =>
     Effect.gen(function* () {
-      const sqlite = yield* Effect.promise(sqliteDatabase);
-      const database = yield* MobileDatabase.make;
+      const { sqlite, database } = yield* openTestDatabase();
       // Opening the database creates the table the rows below go into.
       yield* database.saveCache(otherEnvironment, "asset-url", "other", 1, "{}");
       const insert = sqlite.prepare(

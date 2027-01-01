@@ -1194,10 +1194,10 @@ function UserMessageMedia(props: {
           {item.content}
           {/* A lone video draws its own edge; its frame can be narrower than its actions. */}
           {loneVideo ? null : (
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 rounded-[20px] border border-border"
-          />
+            <View
+              pointerEvents="none"
+              className="absolute inset-0 rounded-[20px] border border-border"
+            />
           )}
         </View>
       ))}
@@ -2768,11 +2768,11 @@ function renderFeedEntry(
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
         <>
-        <ThreadWorkflowOpening
-          environmentId={props.environmentId}
-          threadId={props.threadId}
-          opening={props.workflowOpening}
-        />
+          <ThreadWorkflowOpening
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            opening={props.workflowOpening}
+          />
           {modelSwitchNote ? <View className="items-end">{modelSwitchNote}</View> : null}
         </>
       );
@@ -2780,11 +2780,11 @@ function renderFeedEntry(
     if (isUser && isThreadMoveMessage(message)) {
       return (
         <>
-        <ThreadMovedDivider
-          fromEnvironmentId={message.linkedSender?.environmentId}
-          toEnvironmentId={props.environmentId}
-          iconColor={iconSubtleColor}
-        />
+          <ThreadMovedDivider
+            fromEnvironmentId={message.linkedSender?.environmentId}
+            toEnvironmentId={props.environmentId}
+            iconColor={iconSubtleColor}
+          />
           {modelSwitchNote ? <View className="items-end">{modelSwitchNote}</View> : null}
         </>
       );
@@ -3338,11 +3338,11 @@ function UserMessageContent(props: UserMessageContentProps) {
   const body = splitUserMessageFileQuotes(liveText, props.context?.records);
   const { text, secrets } = linkPastedSecretReferences(
     replaceComposerContextReferences(body.text, (ref) => {
-    const available = props.context?.records.some((record) => record.contextId === ref.contextId);
-    const label = available
-      ? displayLabel(ref.label, ref.contextId)
-      : gt`${{ label: ref.label }} (unavailable)`;
-    return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
+      const available = props.context?.records.some((record) => record.contextId === ref.contextId);
+      const label = available
+        ? displayLabel(ref.label, ref.contextId)
+        : gt`${{ label: ref.label }} (unavailable)`;
+      return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
     }),
   );
   const onLinkPress = (href: string) => {
@@ -3603,15 +3603,15 @@ function useThreadFeedPresentation(
         feedCache,
         {
           hasSubagents: props.onOpenAgents !== undefined,
-        activeAgentCount: props.activeAgentCount,
-        workflowAgents: props.workflowAgents,
+          activeAgentCount: props.activeAgentCount,
+          workflowAgents: props.workflowAgents,
           environmentId: props.environmentId,
           childThreadInputs: props.childThreadInputs,
           toolCallVisibility: props.toolCallVisibility ?? "showAll",
-        foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
+          foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
           revealedMessageId,
           windowsHost: props.windowsHost ?? false,
-        cutOffRun: props.cutOffRun,
+          cutOffRun: props.cutOffRun,
         },
         messages,
         locale,
@@ -4531,21 +4531,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     availableWidth = contentWidth,
   ) => {
     const viewedImage = viewedImageSource(path, {
-          environmentId: props.environmentId,
-          threadId: props.threadId,
-          workspaceRoot: props.workspaceRoot,
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+      workspaceRoot: props.workspaceRoot,
     });
     return viewedImage ? (
       <MarkdownImageAvailableWidthContext value={availableWidth}>
-      <ThreadMarkdownImage
-        environmentId={props.environmentId}
-        resource={viewedImage.resource}
+        <ThreadMarkdownImage
+          environmentId={props.environmentId}
+          resource={viewedImage.resource}
           alt={viewedImage.name}
           storedSize={storedSize}
-        srcFragment={viewedImage.srcFragment}
+          srcFragment={viewedImage.srcFragment}
           actionsSource={viewedImage.actionsSource}
-        onPressPreview={onPressPreview}
-      />
+          onPressPreview={onPressPreview}
+        />
       </MarkdownImageAvailableWidthContext>
     ) : null;
   };
@@ -4709,9 +4709,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed = useMemo(
     () =>
       appendGuestPendingMessages(
-    appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
-    guestShare,
-    m,
+        appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+        guestShare,
+        m,
       ),
     [appendPendingTurn, basePresentedFeed, props.toolCallVisibility, m, guestShare],
   );
@@ -4775,7 +4775,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const groupedFeed = useMemo(
     () =>
       groupFeed(presentedFeed, {
-    workflowOpeningMessageId: workflowOpening?.messageId,
+        workflowOpeningMessageId: workflowOpening?.messageId,
         setupAnchorIndex,
         unfoldedFeed: props.feed,
         failedRunIds,
@@ -4792,13 +4792,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gapSeamsByRow = useMemo(
     () =>
       historyGapSeamsByRow(
-    props.historyControls?.gaps,
-    groupedFeed,
-    (row) =>
-      row.type === "guest-pending" || row.type === "pending-fold"
-        ? undefined
-        : feedEntryHistoryEndOrdinal(row),
-    (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
+        props.historyControls?.gaps,
+        groupedFeed,
+        (row) =>
+          row.type === "guest-pending" || row.type === "pending-fold"
+            ? undefined
+            : feedEntryHistoryEndOrdinal(row),
+        (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
       ),
     [props.historyControls?.gaps, groupedFeed],
   );
@@ -5109,11 +5109,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const latest = props.latestRun;
     const previous = previousLatestRun;
     if (latest && previous) {
-          setInteractionState((current) => {
+      setInteractionState((current) => {
         const next = runFoldsAfterLatestRunChange(current.runFolds, previous, latest);
         return next === current.runFolds ? current : { ...current, runFolds: next };
-          });
-        }
+      });
+    }
   }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears copy feedback, pending copy fetches, disclosure animation timers, and disclosure and reflow frames on unmount
@@ -5162,7 +5162,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     });
   };
 
-    const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
+  const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
   const captureDisclosurePosition = (anchorKey: string, pauseLiveFollow = false) => {
     const list = listRef.current;
     if (list && (pauseLiveFollow || !(working && list.getState().isFollowingEnd))) {
@@ -5900,6 +5900,6 @@ function MessageImageGalleryScope(props: {
               ? []
               : (viewedImageSource(path, { environmentId, threadId, workspaceRoot }) ?? []),
           )
-      : [];
+        : [];
   return <FilePreviewGallery value={images}>{props.children}</FilePreviewGallery>;
 }

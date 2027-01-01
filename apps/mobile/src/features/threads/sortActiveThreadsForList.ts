@@ -1,6 +1,9 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { adjacentGroupMembers } from "@t3tools/client-runtime/state/thread-groups";
-import { isThreadWorking, sortWorkingThreadsBySend } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  isThreadWorking,
+  sortWorkingThreadsBySend,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import {
   resolveThreadActivityTimestamp,
   toSortableTimestamp,

@@ -602,10 +602,10 @@ function ThreadSettingsSessionProvider(
         ),
       });
       if (props.runtimeMode) {
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
+        const mode = compatibleRuntimeModeForChoices(
+          props.runtimeMode,
+          runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
+        );
         if (mode !== props.runtimeMode) props.onUpdateRuntimeMode?.(mode);
       }
     }
@@ -1004,26 +1004,26 @@ function ThreadSettingsOptionsItem(props: {
           );
         })}
         {session.runtimeMode === undefined ? null : (
-        <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
-          <OptionMenu
-            isLast
-            label={gt({ context: "agent permission mode setting" })`Runtime`}
-            value={(() => {
-              const label = session.runtimeModeChoices.find(
-                (choice) => choice.mode === session.runtimeMode,
-              )?.label;
-              return label === undefined ? undefined : m(label);
-            })()}
-            choices={session.runtimeModeChoices.map((choice) => ({
-              id: choice.mode,
-              label: m(choice.label),
-              description: choice.disabledReason ?? m(choice.description),
-              disabled: choice.disabledReason !== undefined,
-              selected: choice.mode === session.runtimeMode,
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <OptionMenu
+              isLast
+              label={gt({ context: "agent permission mode setting" })`Runtime`}
+              value={(() => {
+                const label = session.runtimeModeChoices.find(
+                  (choice) => choice.mode === session.runtimeMode,
+                )?.label;
+                return label === undefined ? undefined : m(label);
+              })()}
+              choices={session.runtimeModeChoices.map((choice) => ({
+                id: choice.mode,
+                label: m(choice.label),
+                description: choice.disabledReason ?? m(choice.description),
+                disabled: choice.disabledReason !== undefined,
+                selected: choice.mode === session.runtimeMode,
                 onPress: () => session.onUpdateRuntimeMode?.(choice.mode),
-            }))}
-          />
-        </Animated.View>
+              }))}
+            />
+          </Animated.View>
         )}
       </Animated.View>
     </View>

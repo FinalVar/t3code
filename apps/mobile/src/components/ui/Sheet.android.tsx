@@ -100,14 +100,7 @@ export function Sheet(props: SheetProps) {
               <FitSheetFrame
                 background="bg-header"
                 onFilledChange={props.growsToStatusBar ? setFilled : undefined}
-                header={
-                  <AppBar
-                    sheet
-                    title={props.title}
-                    onBack={close}
-                    hideBottomBorder
-                  />
-                }
+                header={<AppBar sheet title={props.title} onBack={close} hideBottomBorder />}
               >
                 <SheetFitsContentContext value>
                   <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
@@ -119,7 +112,7 @@ export function Sheet(props: SheetProps) {
                   pointerEvents="none"
                   className="absolute top-1 h-1 w-8 self-center rounded-full bg-header-foreground/40"
                 />
-                )}
+              )}
             </View>
           )}
         </RoutedFormSheetContext>

@@ -289,11 +289,11 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                     <Button
                       label={gt`View file diff`}
                       onPress={() =>
-                      navigation.navigate("PullRequestFile", {
-                        ...params,
-                        path: filePath,
-                        focus: reviewThreadDiffFocus(thread),
-                      })
+                        navigation.navigate("PullRequestFile", {
+                          ...params,
+                          path: filePath,
+                          focus: reviewThreadDiffFocus(thread),
+                        })
                       }
                     />
                   )}
@@ -329,7 +329,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                       {comment.author?.login ?? gt`Unknown author`}
                     </Text>
                     <Text className="text-2xs text-foreground-muted">
-                    <RelativeTime timestamp={comment.createdAt} />
+                      <RelativeTime timestamp={comment.createdAt} />
                     </Text>
                   </View>
                   <PullRequestMarkdown markdown={comment.body} />
@@ -352,9 +352,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                   onPress={() => void more()}
                 />
               ) : null}
-            {error || activity.error || draftError ? (
+              {error || activity.error || draftError ? (
                 <Text selectable className="py-4 text-sm text-danger-foreground">
-                {error ?? activity.error ?? draftError}
+                  {error ?? activity.error ?? draftError}
                 </Text>
               ) : null}
               {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}

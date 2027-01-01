@@ -71,12 +71,13 @@ export function ThreadHeader(props: {
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
+  const isAndroid = Platform.OS === "android";
   const serversMenu = useThreadServersMenu(
     {
       environmentId,
       threadId: ThreadId.make(props.gitControls.threadId),
     },
-    terminalMenu !== null,
+    !isAndroid && terminalMenu !== null,
   );
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
@@ -185,7 +186,6 @@ export function ThreadHeader(props: {
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
-  const isAndroid = Platform.OS === "android";
   // Fork: Android drops Files, Git, Terminal, and Context Ring icons from the thread top bar;
   // instead the thread title is a clickable glass capsule that opens the Status panel.
   const menus = isAndroid

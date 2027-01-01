@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { signedAssetFileRevision } from "../state/assets";
-import { assetImageCacheKey } from "./assetImageSource";
+import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
 
 const DOWNLOAD_RETRY_DELAYS_MS: readonly number[] = [500, 2_000];
 

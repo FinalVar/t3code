@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A one-shot maintenance script; synchronous Node APIs keep it small.
 // Lists the fork's own UI strings and which locales still lack them in src/i18n/fork-translations.json.
 // The committed catalogs stay exactly upstream's: this runs `gt generate`, reads what it adds to
 // en.json, then puts every catalog back. `--prune` drops fork translations whose string is gone.

@@ -12,6 +12,7 @@ import { subscribeAppActive } from "../../lib/appState";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { isForkSelfUpdateAvailable } from "../updates/fork-updates";
 
 export const storePlatform = Platform.OS === "ios" ? "ios" : "android";
 
@@ -40,6 +41,8 @@ async function readStoreUpdate(): Promise<string | null> {
 }
 
 export function installStoreUpdateChecks(): () => void {
+  // Fork: this build updates from its own releases, not from a store.
+  if (isForkSelfUpdateAvailable()) return () => {};
   const check = createHourlyCheck(async () => {
     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
   });
