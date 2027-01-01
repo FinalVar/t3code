@@ -6,6 +6,7 @@ import {
   resolveAndroidNavigationStyle,
   type AndroidNavigationStyle,
 } from "../../../lib/androidNavigationStyle";
+import { followSystemThemeAfterRestart } from "../../../lib/followSystemThemeAfterRestart";
 
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -232,7 +233,9 @@ export function installAppearanceRuntime(): () => void {
     immediate: true,
   });
   const releasePalettes = appAtomRegistry.mount(systemColorPalettesAtom);
+  const unfollowSystemTheme = followSystemThemeAfterRestart();
   return () => {
+    unfollowSystemTheme();
     unsubscribeRuntime();
     releasePalettes();
   };

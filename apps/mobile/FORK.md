@@ -119,3 +119,5 @@ git fetch upstream && git merge upstream/main
   一行，点了就地展开（`side-chat-list.ts`）。侧聊页只显示自己的消息，不重复主对话的正文
   （`side-chat-rows.ts`）。
 - 上游的应用商店更新提示、评分弹窗和「评价 T3 Code」在 fork 里关掉（`isForkSelfUpdateAvailable()`）：它们指向官方版。
+- 返回键会销毁页面，而后台保活让进程留着，RN 只从活着的页面得知系统深浅色变化。`lib/followSystemThemeAfterRestart.ts`
+  在每次回到前台时重读一次。
